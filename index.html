@@ -415,6 +415,26 @@ label.row { cursor: pointer; }
 .srow2 .sen { font-family: var(--f-en); font-weight: 600; font-size: 17px; }
 .srow2 .szh { font-size: 14px; color: var(--muted); }
 
+/* iPad：主要操作的裝置。字放大；橫放時整頁不用捲動 */
+@media (min-width: 700px) {
+  .vcard .sen { font-size: 20px; }
+  .vcard .szh { font-size: 16px; }
+  .wchip { font-size: 22px; min-height: 54px; }
+  .bcol em { font-size: 16px; }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .vcard video { aspect-ratio: auto; height: clamp(140px, calc((100vh - 720px) / 2), 230px); }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .wrap { max-width: 1120px; padding-block: 8px 16px; }
+  .units { grid-template-columns: repeat(3, 1fr); }
+  .warm { display: grid; grid-template-columns: minmax(280px, 32%) 1fr; gap: 16px; align-items: start; }
+  .warm .bank, .warm .vgrid { margin-bottom: 0; }
+  .warm .bcol { gap: 8px; }
+  .vcard video { aspect-ratio: auto; height: clamp(110px, calc((100vh - 470px) / 2), 240px); }
+  .pics { grid-template-columns: repeat(4, 1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake { animation: none; }
 }
@@ -852,13 +872,13 @@ function startUnit(u) {
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${u + 1}　${UNITS[u].name}</h1></div><button class="chip" id="rest">回首頁</button></div>
     <div class="card">
       <h3>先看看這 4 句</h3>
-      <div class="bank">
+      <div class="warm"><div class="bank">
         <div class="bcol"><em class="kv">動詞</em>${verbs.map((n) => `<button class="wchip wv" data-k="v" data-n="${n}">${S[n].v}</button>`).join("")}</div>
         <div class="bcol"><em class="ko">名詞</em>${nouns.map((n) => `<button class="wchip wo" data-k="o" data-n="${n}">${nounOf(n)}</button>`).join("")}</div>
       </div>
       <div class="vgrid">${items.map((n, i) => `<button class="vcard" data-i="${i}">
         <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="auto"></video>
-        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${S[n].zh}</span></button>`).join("")}</div>
+        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${S[n].zh}</span></button>`).join("")}</div></div>
       <p class="fb" id="wfb"></p>
       <button class="btn big" id="go" style="width:100%" disabled>開始</button>
     </div>`;
