@@ -360,7 +360,7 @@ button.gap:active, button.gap.say { background: var(--accent); color: var(--acce
 input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); }
 label.row { cursor: pointer; }
 
-/* 今天的四個單元 */
+/* 今天的六個單元 */
 .units { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .unit {
   border: 2px solid var(--line); background: var(--surface); border-radius: 16px; min-height: 124px; padding: 12px 8px;
@@ -602,14 +602,17 @@ const D = [
   { name: "歐培拉", en: "Opéra", from: "法國・巴黎", fact: "有咖啡蛋糕、奶油霜和巧克力共好幾層，表面常放一小片金箔，像巴黎歌劇院一樣華麗。" },
 ];
 
-/* ---------- 四個單元 ---------- */
-// 每個單元 6 句，每句練動詞和名詞的意思：聽到或看到英文，從 4 張圖選出對的，不用拼字
-// 每天四個單元全部複習一次；每單元 12 題，大約 1 分鐘
+/* ---------- 六個單元 ---------- */
+// 每個單元 4 句，每句練動詞和名詞的意思：聽到或看到英文，從 4 張圖選出對的，不用拼字
+// 每天六個單元全部複習一次；每單元 8 題，大約 40 秒
+// 容易搞混的動詞放在同一單元；同一單元裡名詞不重複（eggs、water、bread 分散到不同單元）
 const UNITS = [
-  { name: "用刀", icon: "🔪", items: [0, 6, 12, 10, 9, 14] },          // chopping slicing dicing carving scaling peeling
-  { name: "用火", icon: "🔥", items: [1, 2, 3, 17, 18, 23] },          // frying flipping roasting toasting baking boiling
-  { name: "用手", icon: "✊", items: [4, 5, 7, 8, 22, 15] },           // kneading squeezing mashing cracking crushing pouring
-  { name: "攪、磨、洗", icon: "🥄", items: [11, 21, 19, 20, 13, 16] }, // whisking whipping stirring grating zesting washing
+  { name: "切", icon: "🔪", items: [0, 6, 12, 10] },             // chopping slicing dicing carving
+  { name: "削、刨、磨", icon: "🍊", items: [14, 9, 20, 13] },      // peeling scaling grating zesting
+  { name: "烤與煎", icon: "🔥", items: [3, 17, 18, 1] },          // roasting toasting baking frying
+  { name: "翻、煮、洗、敲", icon: "🍳", items: [2, 23, 16, 8] },  // flipping boiling washing cracking
+  { name: "用手壓擠", icon: "✊", items: [4, 5, 7, 22] },          // kneading squeezing mashing crushing
+  { name: "攪打與倒", icon: "🥄", items: [11, 21, 19, 15] },      // whisking whipping stirring pouring
 ];
 // 容易搞混的動詞放在一起，出題時優先拿來當干擾選項
 const CONFUSE = [
@@ -645,7 +648,7 @@ const ALL_WORDS = (() => {
 // 改版後另外存一份；第一次打開時，從上一版帶過來已經收集的點心、朗讀聲音和音效設定
 const KEY = "dessert-kitchen-v3";
 const OLD_KEYS = ["dessert-kitchen-v2", "dessert-kitchen-v1"];
-// days[日期] 當天完成的單元；dd[日期] 當天四個單元都完成時揭曉的點心
+// days[日期] 當天完成的單元；dd[日期] 當天六個單元都完成時揭曉的點心
 // words[key] 最近的作答紀錄 [{ d 日期, ok 第一次就對, ms 反應時間 }]
 function fresh() { return { days: {}, dd: {}, seen: [], words: {}, log: [], outbox: [], voice: "", sfx: true }; }
 function load() {
@@ -756,7 +759,7 @@ function tone(freq, at, dur, vol = 0.16, type = "triangle") {
 }
 // 答對：輕輕的「叮咚」
 function sfxRight() { if (sfxOn()) { tone(880, 0, 0.18, 0.12); tone(1320, 0.1, 0.3, 0.12); } }
-// 完成單元：上行的四個音；四個單元都完成時再加兩聲閃亮的高音
+// 完成單元：上行的四個音；六個單元都完成時再加兩聲閃亮的高音
 function sfxFanfare(big) {
   if (!sfxOn()) return;
   [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4));
@@ -795,7 +798,7 @@ function celebrate(big, cheerEn) {
   setTimeout(() => speak(cheerEn), big ? 1300 : 900);
 }
 
-/* ---------- 首頁：今天的四個單元 ---------- */
+/* ---------- 首頁：今天的六個單元 ---------- */
 function header() {
   const k = st.seen.length;
   return `<div class="top"><div class="brand"><h1>甜點廚房</h1><span>English Kitchen</span></div>
@@ -805,16 +808,16 @@ function home() {
   stopUnit();
   const done = doneUnits(), all = done.length >= UNITS.length, dd = st.dd[today()];
   app.innerHTML = header() + `<div class="card">
-      <div class="row" style="justify-content:space-between"><h3>今天的四個單元</h3><span class="qcount">${done.length} / ${UNITS.length}</span></div>
-      <p class="small">每個單元大約 1 分鐘：先看看 6 句，再<b class="kv">選動詞</b> 6 題、<b class="ko">選名詞</b> 6 題。</p>
+      <div class="row" style="justify-content:space-between"><h3>今天的六個單元</h3><span class="qcount">${done.length} / ${UNITS.length}</span></div>
+      <p class="small">每個單元不到 1 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題。</p>
       <div class="units">${UNITS.map((u, i) => {
         const ok = done.includes(i);
         return `<button class="unit ${ok ? "done" : ""}" data-u="${i}">
           <span class="uic">${u.icon}</span><b>單元 ${i + 1}</b><span class="un">${u.name}</span>
-          <span class="ust">${ok ? "✓ 今天完成" : "6 句・約 1 分鐘"}</span></button>`;
+          <span class="ust">${ok ? "✓ 今天完成" : "4 句"}</span></button>`;
       }).join("")}</div>
-      ${all && dd != null ? `<button class="mini" id="todayD">${ART[dd]}<span><b>今天的點心：${D[dd].name}</b><br><span class="muted small">四個單元都完成了！按這裡看介紹</span></span></button>` : ""}
-      <p class="muted small">累計完成 <b>${totalDays()}</b> 天（四個單元都做完算一天）。做完的單元也可以再練一次。</p>
+      ${all && dd != null ? `<button class="mini" id="todayD">${ART[dd]}<span><b>今天的點心：${D[dd].name}</b><br><span class="muted small">六個單元都完成了！按這裡看介紹</span></span></button>` : ""}
+      <p class="muted small">累計完成 <b>${totalDays()}</b> 天（六個單元都做完算一天）。做完的單元也可以再練一次。</p>
     </div>
     <div class="foot row" style="justify-content:center"><button class="linkish" id="toParent">家長區</button></div>`;
   $("#toBook").onclick = book;
@@ -824,7 +827,7 @@ function home() {
   window.scrollTo(0, 0);
 }
 
-/* ---------- 單元：第 1 輪「聽」6 題 → 第 2 輪「看」6 題 → 答錯的最後再一次 ---------- */
+/* ---------- 單元：先看 4 句 → 選動詞 4 題 → 選名詞 4 題 → 答錯的最後再一次 ---------- */
 let U = null;
 function stopUnit() { U = null; try { speechSynthesis.cancel(); } catch (e) {} }
 // 開始前：6 支影片和句子，孩子想複習就點，按「開始」進入第 1 部分
@@ -833,7 +836,7 @@ function startUnit(u) {
   const items = UNITS[u].items;
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${u + 1}　${UNITS[u].name}</h1></div><button class="chip" id="rest">回首頁</button></div>
     <div class="card">
-      <h3>先看看這 6 句</h3>
+      <h3>先看看這 4 句</h3>
       <p class="muted small">想複習就點影片，會播放並念出句子。準備好了就按「開始」。</p>
       <div class="vgrid">${items.map((n) => `<button class="vcard" data-n="${n}">
         <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="none"></video>
@@ -947,7 +950,7 @@ function unitDone() {
   if (!days.includes(me.u)) days.push(me.u);
   const dayNow = !before && days.length >= UNITS.length;
   if (dayNow) {
-    // 四個單元都完成：揭曉今天的點心，先介紹還沒看過的
+    // 六個單元都完成：揭曉今天的點心，先介紹還沒看過的
     const next = [...Array(24).keys()].find((i) => !st.seen.includes(i));
     const dd = next != null ? next : (totalDays() - 1) % 24;
     st.dd[t] = dd;
@@ -969,7 +972,7 @@ function unitDone() {
       <div class="slist">${UNITS[me.u].items.map((n) => `<button class="srow2" data-n="${n}"><img src="${pic(n)}" alt=""><span><span class="sen">${enHTML(n)}</span><br><span class="szh">${S[n].zh}</span></span></button>`).join("")}</div>
     </div>
     ${dayNow ? `<div class="card reveal pop">
-      <p class="cheer">四個單元都完成了！</p>
+      <p class="cheer">六個單元都完成了！</p>
       <p class="muted">今天的點心是：</p>
       ${ART[dd]}
       <div><p class="dname">${D[dd].name}</p><p class="dname-en">${D[dd].en}</p></div>
@@ -1010,7 +1013,7 @@ function book() {
   stopUnit();
   app.innerHTML = `<div class="top"><div class="brand"><h1>點心圖鑑</h1><span>${st.seen.length} / 24</span></div>
     <button class="chip" id="back">回首頁</button></div>
-    <p class="muted small">每天四個單元都完成，就會認識一種新的點心。按點心可以看介紹。</p>
+    <p class="muted small">每天六個單元都完成，就會認識一種新的點心。按點心可以看介紹。</p>
     <div class="shelf">${D.map((d, i) => st.seen.includes(i)
       ? `<button class="dess" data-i="${i}">${ART[i]}<span class="dn">${d.name}</span></button>`
       : `<div class="dess locked"><span class="q">?</span></div>`).join("")}</div>`;
