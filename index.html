@@ -347,8 +347,50 @@ button.gap:active, button.gap.say { background: var(--accent); color: var(--acce
 input[type=checkbox] { width: 26px; height: 26px; accent-color: var(--accent); }
 label.row { cursor: pointer; }
 
+/* 今天的四個單元 */
+.units { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.unit {
+  border: 2px solid var(--line); background: var(--surface); border-radius: 16px; min-height: 124px; padding: 12px 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+}
+.unit .uic { font-size: 34px; line-height: 1.15; }
+.unit b { font-size: 15px; color: var(--muted); font-weight: 500; }
+.unit .un { font-size: 21px; font-weight: 700; }
+.unit .ust { font-size: 14px; color: var(--accent); font-weight: 700; }
+.unit.done { border: 3px solid var(--ok); background: var(--ok-bg); }
+.unit.done .ust { color: var(--ok); }
+.mini { display: flex; align-items: center; gap: 12px; background: var(--surface-2); border: 0; border-radius: 14px; padding: 8px 12px; width: 100%; text-align: left; }
+.mini svg { width: 76px; height: auto; flex: none; }
+
+/* 題目：聽或看英文，從 4 張圖選 */
+.round { font-weight: 700; color: var(--accent); }
+.qprompt { display: flex; justify-content: center; align-items: center; min-height: 76px; }
+.hear { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 999px; min-height: 64px; padding: 8px 26px; font-size: 30px; display: inline-flex; align-items: center; gap: 10px; }
+.hear span { font-size: 18px; font-weight: 700; }
+.hear.say { box-shadow: 0 0 0 6px var(--accent-soft); }
+.bigword { font-family: var(--f-en); font-size: clamp(40px, 10vw, 60px); font-weight: 700; text-align: center; line-height: 1.1; }
+.pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pic { position: relative; padding: 0; border: 4px solid transparent; border-radius: 14px; overflow: hidden; background: var(--surface-2); aspect-ratio: 480 / 279; }
+.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic[disabled] { cursor: default; }
+.pic.yes, .pic.glow { border-color: var(--ok); }
+.pic.glow { box-shadow: 0 0 0 4px var(--ok-bg); }
+.pic.yes::after, .pic.glow::after {
+  content: "✓"; position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--ok); color: #fff; font-size: 18px; font-weight: 700; line-height: 32px; text-align: center;
+}
+.pic.no { opacity: .35; }
+.pic.shake { animation: shake .35s; }
+.meaning2 { text-align: center; min-height: 34px; font-size: 22px; }
+.meaning2 b { font-family: var(--f-en); }
+.slist { display: grid; gap: 8px; width: 100%; }
+.srow2 { display: flex; gap: 10px; align-items: center; background: var(--surface-2); border: 0; border-radius: 12px; padding: 6px 10px; text-align: left; width: 100%; }
+.srow2 img { width: 84px; border-radius: 8px; flex: none; }
+.srow2 .sen { font-family: var(--f-en); font-weight: 600; font-size: 17px; }
+.srow2 .szh { font-size: 14px; color: var(--muted); }
+
 @media (prefers-reduced-motion: reduce) {
-  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop { animation: none; }
+  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake { animation: none; }
 }
 </style>
 </head>
@@ -393,8 +435,6 @@ const S = [
 ];
 const enOf = (n) => `I am ${S[n].v} ${S[n].o}.`;
 const wordsOf = (n) => ["I", "am", S[n].v, ...S[n].o.split(" ")];
-const ROAST_TIP = "<b>英文的「烤」有好幾種：</b>roasting 烤大塊的肉或蔬菜、toasting 把麵包烤到酥脆、baking 用烤箱烤餅乾、蛋糕、麵包。";
-const TIPS = { 3: ROAST_TIP, 17: ROAST_TIP, 18: ROAST_TIP };
 
 /* ---------- 點心插畫 ---------- */
 const PLATE = '<ellipse cx="60" cy="88" rx="52" ry="9" fill="#FFFFFF" stroke="#D3D9DC" stroke-width="1.5"/><ellipse cx="60" cy="87" rx="36" ry="5" fill="#EEF1F2"/>';
@@ -546,142 +586,65 @@ const D = [
   { name: "歐培拉", en: "Opéra", from: "法國・巴黎", fact: "有咖啡蛋糕、奶油霜和巧克力共好幾層，表面常放一小片金箔，像巴黎歌劇院一樣華麗。" },
 ];
 
-/* ---------- 找錯句 ---------- */
-// [影片原本的, 新的, 錯句, 理由]，每句是 [動詞, 名詞, 動詞中文, 名詞中文]
-const F = [
-  [["Chop", "the onions", "切碎", "洋蔥"], ["Chop", "the carrots", "切碎", "紅蘿蔔"], ["Chop", "the milk", "切碎", "牛奶"], "牛奶是液體，不能用刀切。"],
-  [["Fry", "the eggs", "煎", "蛋"], ["Fry", "the fish", "煎", "魚"], ["Fry", "the water", "煎", "水"], "水是液體，不能放在鍋子裡煎。"],
-  [["Flip", "the pancakes", "翻", "鬆餅"], ["Flip", "the burger", "翻", "漢堡肉"], ["Flip", "the soup", "翻", "湯"], "湯是液體，翻不過來。"],
-  [["Roast", "the chicken", "烤", "雞"], ["Roast", "the potatoes", "烤", "馬鈴薯"], ["Roast", "the ice", "烤", "冰塊"], "冰塊一烤就融化了。"],
-  [["Knead", "the dough", "揉", "麵團"], ["Knead", "the clay", "揉", "黏土"], ["Knead", "the juice", "揉", "果汁"], "果汁是液體，不能揉。"],
-  [["Squeeze", "a lemon", "擠", "檸檬"], ["Squeeze", "an orange", "擠", "柳橙"], ["Squeeze", "a stone", "擠", "石頭"], "石頭太硬，擠不出汁。"],
-  [["Slice", "the bread", "切片", "麵包"], ["Slice", "the cheese", "切片", "起司"], ["Slice", "the water", "切片", "水"], "水是液體，切不成片。"],
-  [["Mash", "the potatoes", "搗成泥", "馬鈴薯"], ["Mash", "the bananas", "搗成泥", "香蕉"], ["Mash", "the spoon", "搗成泥", "湯匙"], "湯匙是金屬做的，搗不爛。"],
-  [["Crack", "the eggs", "敲開", "蛋"], ["Crack", "the nuts", "敲開", "堅果"], ["Crack", "the milk", "敲開", "牛奶"], "牛奶沒有殼，不用敲開。"],
-  [["Scale", "the fish", "刮魚鱗", "魚"], ["Scale", "the salmon", "刮魚鱗", "鮭魚"], ["Scale", "the apple", "刮魚鱗", "蘋果"], "蘋果沒有魚鱗。"],
-  [["Carve", "the turkey", "分切", "火雞"], ["Carve", "the pumpkin", "雕刻", "南瓜"], ["Carve", "the tea", "分切", "茶"], "茶是液體，不能切。"],
-  [["Whisk", "the eggs", "攪打", "蛋"], ["Whisk", "the cream", "攪打", "鮮奶油"], ["Whisk", "the carrots", "攪打", "紅蘿蔔"], "紅蘿蔔是硬的，打蛋器打不動。"],
-  [["Dice", "the apple", "切丁", "蘋果"], ["Dice", "the tomatoes", "切丁", "番茄"], ["Dice", "the soup", "切丁", "湯"], "湯是液體，切不成小塊。"],
-  [["Zest", "the lemons", "刨皮", "檸檬"], ["Zest", "the oranges", "刨皮", "柳橙"], ["Zest", "the milk", "刨皮", "牛奶"], "牛奶沒有皮可以刨。"],
-  [["Peel", "the orange", "剝", "柳橙"], ["Peel", "the banana", "剝", "香蕉"], ["Peel", "the rice", "剝", "白飯"], "白飯沒有皮可以剝。"],
-  [["Pour", "the water", "倒", "水"], ["Pour", "the milk", "倒", "牛奶"], ["Pour", "the bread", "倒", "麵包"], "麵包是固體，不能像水一樣倒出來。"],
-  [["Wash", "the vegetables", "洗", "蔬菜"], ["Wash", "the dishes", "洗", "碗盤"], ["Wash", "the sugar", "洗", "糖"], "糖一碰到水就溶化了。"],
-  [["Toast", "the bread", "烤", "麵包"], ["Toast", "the marshmallows", "烤", "棉花糖"], ["Toast", "the juice", "烤", "果汁"], "果汁是液體，不能放進烤麵包機。"],
-  [["Bake", "the cookies", "烤", "餅乾"], ["Bake", "the cake", "烤", "蛋糕"], ["Bake", "the ice cream", "烤", "冰淇淋"], "冰淇淋一烤就融化了。"],
-  [["Stir", "the coffee", "攪拌", "咖啡"], ["Stir", "the soup", "攪拌", "湯"], ["Stir", "the bread", "攪拌", "麵包"], "麵包是固體，不能用湯匙攪拌。"],
-  [["Grate", "the cheese", "磨", "起司"], ["Grate", "the carrots", "刨絲", "紅蘿蔔"], ["Grate", "the milk", "磨", "牛奶"], "牛奶是液體，不能磨。"],
-  [["Whip", "the cream", "打發", "鮮奶油"], ["Whip", "the egg whites", "打發", "蛋白"], ["Whip", "the bread", "打發", "麵包"], "麵包不會被打出泡泡。"],
-  [["Crush", "the garlic", "壓碎", "大蒜"], ["Crush", "the cookies", "壓碎", "餅乾"], ["Crush", "the soup", "壓碎", "湯"], "湯是液體，壓不碎。"],
-  [["Boil", "the water", "燒開", "水"], ["Boil", "the eggs", "煮", "蛋"], ["Boil", "the paper", "煮", "紙"], "紙不是食物，一煮就爛掉。"],
+/* ---------- 四個單元 ---------- */
+// 每個單元 6 句，每句練動詞和名詞的意思：聽到或看到英文，從 4 張圖選出對的，不用拼字
+// 每天四個單元全部複習一次；每單元 12 題，大約 1 分鐘
+const UNITS = [
+  { name: "用刀", icon: "🔪", items: [0, 6, 12, 10, 9, 14] },          // chopping slicing dicing carving scaling peeling
+  { name: "用火", icon: "🔥", items: [1, 2, 3, 17, 18, 23] },          // frying flipping roasting toasting baking boiling
+  { name: "用手", icon: "✊", items: [4, 5, 7, 8, 22, 15] },           // kneading squeezing mashing cracking crushing pouring
+  { name: "攪、磨、洗", icon: "🥄", items: [11, 21, 19, 20, 13, 16] }, // whisking whipping stirring grating zesting washing
 ];
-// 每一句再多一個錯句：[錯句, 理由]，和 F 的錯句一起用，讓找錯句有時 1 句錯、有時 2 句錯
-const F2 = [
-  [["Chop", "the soup", "切碎", "湯"], "湯是液體，不能用刀切碎。"],
-  [["Fry", "the ice cream", "煎", "冰淇淋"], "冰淇淋一下鍋就融化了。"],
-  [["Flip", "the milk", "翻", "牛奶"], "牛奶是液體，翻不過來。"],
-  [["Roast", "the juice", "烤", "果汁"], "果汁是液體，不能放進烤箱烤。"],
-  [["Knead", "the water", "揉", "水"], "水是液體，揉不成一團。"],
-  [["Squeeze", "a spoon", "擠", "湯匙"], "湯匙是金屬做的，擠不出汁。"],
-  [["Slice", "the soup", "切片", "湯"], "湯是液體，切不成片。"],
-  [["Mash", "the plate", "搗成泥", "盤子"], "盤子很硬，搗不成泥。"],
-  [["Crack", "the juice", "敲開", "果汁"], "果汁沒有殼，不用敲開。"],
-  [["Scale", "the bread", "刮魚鱗", "麵包"], "麵包沒有魚鱗。"],
-  [["Carve", "the soup", "分切", "湯"], "湯是液體，不能切。"],
-  [["Whisk", "the potatoes", "攪打", "馬鈴薯"], "生的馬鈴薯很硬，打蛋器打不動。"],
-  [["Dice", "the milk", "切丁", "牛奶"], "牛奶是液體，切不成小塊。"],
-  [["Zest", "the water", "刨皮", "水"], "水沒有皮可以刨。"],
-  [["Peel", "the milk", "剝", "牛奶"], "牛奶沒有皮可以剝。"],
-  [["Pour", "the apple", "倒", "蘋果"], "蘋果是固體，不能像水一樣倒出來。"],
-  [["Wash", "the salt", "洗", "鹽"], "鹽一碰到水就溶化了。"],
-  [["Toast", "the soup", "烤", "湯"], "湯是液體，不能放進烤麵包機。"],
-  [["Bake", "the ice", "烤", "冰塊"], "冰塊一烤就融化了。"],
-  [["Stir", "the apple", "攪拌", "蘋果"], "一整顆蘋果是固體，不能用湯匙攪拌。"],
-  [["Grate", "the water", "磨", "水"], "水是液體，不能磨。"],
-  [["Whip", "the rice", "打發", "白飯"], "白飯不會被打出泡泡。"],
-  [["Crush", "the water", "壓碎", "水"], "水是液體，壓不碎。"],
-  [["Boil", "the phone", "煮", "手機"], "手機不是食物，一煮就壞掉了。"],
+// 容易搞混的動詞放在一起，出題時優先拿來當干擾選項
+const CONFUSE = [
+  ["roasting", "toasting", "baking", "boiling", "frying"],
+  ["chopping", "slicing", "dicing", "carving", "scaling", "peeling"],
+  ["whisking", "whipping", "stirring"],
+  ["mashing", "crushing", "squeezing", "kneading"],
+  ["grating", "zesting", "peeling"],
+  ["pouring", "washing", "boiling"],
+  ["cracking", "flipping", "frying"],
 ];
-// 每一句再多一個做得到的句子，讓找錯句湊滿 4 句（1 句錯時要 3 句做得到）
-const F3 = [
-  ["Chop", "the garlic", "切碎", "大蒜"],
-  ["Fry", "the chicken", "煎", "雞肉"],
-  ["Flip", "the eggs", "翻", "蛋"],
-  ["Roast", "the vegetables", "烤", "蔬菜"],
-  ["Knead", "the pizza dough", "揉", "披薩麵團"],
-  ["Squeeze", "the toothpaste", "擠", "牙膏"],
-  ["Slice", "the tomato", "切片", "番茄"],
-  ["Mash", "the avocado", "搗成泥", "酪梨"],
-  ["Crack", "the crab", "敲開", "螃蟹"],
-  ["Scale", "the carp", "刮魚鱗", "鯉魚"],
-  ["Carve", "the ham", "分切", "火腿"],
-  ["Whisk", "the milk", "攪打", "牛奶"],
-  ["Dice", "the onions", "切丁", "洋蔥"],
-  ["Zest", "the limes", "刨皮", "萊姆"],
-  ["Peel", "the potatoes", "削皮", "馬鈴薯"],
-  ["Pour", "the juice", "倒", "果汁"],
-  ["Wash", "the apples", "洗", "蘋果"],
-  ["Toast", "the bagel", "烤", "貝果"],
-  ["Bake", "the bread", "烤", "麵包"],
-  ["Stir", "the tea", "攪拌", "茶"],
-  ["Grate", "the ginger", "磨", "薑"],
-  ["Whip", "the butter", "打發", "奶油"],
-  ["Crush", "the ice", "壓碎", "冰塊"],
-  ["Boil", "the noodles", "煮", "麵條"],
-];
-const fEn = (s) => `${s[0]} ${s[1]}.`;
-// 中文分別放在動詞和名詞下面
-// the / a / an 下面不放中文，名詞的中文放在名詞正下方
-function glossHTML(s) {
-  const m = s[1].match(/^(the|a|an) (.+)$/);
-  const col = (en, zh, cls = "") => `<span><span class="ge ${cls}">${en}</span><span class="gz">${zh || "&nbsp;"}</span></span>`;
-  return `<span class="gloss">${col(s[0], s[2], "v")}${m ? col(m[1], "") + col(m[2] + ".", s[3]) : col(s[1] + ".", s[3])}</span>`;
-}
-
-/* ---------- 單字 ---------- */
-const MAX_STARS = 5;
+const SLOW_MS = 3000; // 答對但超過 3 秒，算「還要想一下」
 const nounOf = (n) => S[n].o.replace(/^(a|an|the) /, "");
-const artOf = (n) => { const m = S[n].o.match(/^(a|an|the) /); return m ? m[0] : ""; };
 const nounZh = (n) => S[n].om[S[n].om.length - 1].replace(/（.*）/, "");
-const vKey = (n) => "v:" + S[n].v;
-const oKey = (n) => "o:" + nounOf(n);
-const keysOf = (n) => [vKey(n), oKey(n)];
-const wText = (k) => k.slice(2);
-const isVerb = (k) => k[0] === "v";
-const sentOf = (k) => [...Array(24).keys()].filter((n) => keysOf(n).includes(k));
-const zhOf = (k, n = sentOf(k)[0]) => isVerb(k) ? S[n].zv : nounZh(n);
+const nounGroup = (n) => nounOf(n).replace(/s$/, ""); // lemon / lemons、egg / eggs 算同一個
+const wordOf = (n, kind) => kind === "v" ? S[n].v : nounOf(n);
+const zhOfW = (n, kind) => kind === "v" ? S[n].zv : nounZh(n);
+const keyOf = (n, kind) => kind === "v" ? "v:" + S[n].v : "o:" + nounGroup(n);
+const pad = (n) => String(n + 1).padStart(2, "0");
+const pic = (n) => `stills/${pad(n)}.jpg`;
+const unitOf = (n) => UNITS.findIndex((u) => u.items.includes(n));
+// 所有要記的字：24 個動詞＋19 個名詞（lemon / lemons 算同一個）
+const ALL_WORDS = (() => {
+  const seen = new Set(), out = [];
+  for (const kind of ["v", "o"]) for (let n = 0; n < 24; n++) {
+    const k = keyOf(n, kind);
+    if (!seen.has(k)) { seen.add(k); out.push({ k, n, kind }); }
+  }
+  return out;
+})();
 
 /* ---------- 儲存 ---------- */
-// 和舊版網站（同一個 github.io 網域）分開存；第一次打開時從舊版複製進度，舊版不受影響
-const KEY = "dessert-kitchen-v2";
-const OLD_KEY = "dessert-kitchen-v1";
-// info[n]: learned 學會日期, reviews 學會之後又練習幾次, lastReview 最後練習日期, star 星星數, starOn 最後亮星星的日期
-// words[key]: seen 拼過幾次, first 第一次就拼對幾次（給家長看哪些字常卡住）
-function fresh() { return { learned: [], info: {}, words: {}, log: [], outbox: [], sfx: true }; }
+// 改版後另外存一份；第一次打開時，從上一版帶過來已經收集的點心、朗讀聲音和音效設定
+const KEY = "dessert-kitchen-v3";
+const OLD_KEYS = ["dessert-kitchen-v2", "dessert-kitchen-v1"];
+// days[日期] 當天完成的單元；dd[日期] 當天四個單元都完成時揭曉的點心
+// words[key] 最近的作答紀錄 [{ d 日期, ok 第一次就對, ms 反應時間 }]
+function fresh() { return { days: {}, dd: {}, seen: [], words: {}, log: [], outbox: [], voice: "", sfx: true }; }
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(OLD_KEY));
-    if (!s) return null;
-    if (!localStorage.getItem(KEY)) s.outbox = []; // 舊版還沒寄出的通知留給舊版寄
-    const n = fresh();
-    if (Array.isArray(s.learned)) n.learned = s.learned;
-    else if (typeof s.next === "number") n.learned = [...Array(s.next).keys()];
-    else return null;
-    n.outbox = s.outbox || [];
-    n.voice = s.voice || "";
-    n.sfx = s.sfx !== false;
-    n.log = (s.log || []).filter((e) => e && e.kind);
-    Object.entries(s.words || {}).forEach(([k, w]) => { n.words[k] = { seen: w.seen || 0, first: w.first || 0 }; });
-    n.learned.forEach((k) => {
-      const o = (s.info || {})[k] || {};
-      const t = today();
-      const reviews = typeof o.reviews === "number" ? o.reviews : (o.perfect || 0);
-      const learned = o.learned || "2000-01-01", lastReview = o.lastReview || "";
-      // 上一版沒有「一天一顆」：沿用孩子原本看到的星星數，不收回
-      const star = typeof o.star === "number" ? o.star : Math.min(MAX_STARS, 1 + reviews);
-      const starOn = o.starOn || (learned === t || lastReview === t ? t : "");
-      n.info[k] = { learned, reviews, lastReview, star, starOn };
-    });
-    return n;
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.days) return Object.assign(fresh(), s);
+    for (const k of OLD_KEYS) {
+      const o = JSON.parse(localStorage.getItem(k));
+      if (!o) continue;
+      const n = fresh();
+      n.seen = Array.isArray(o.learned) ? o.learned.slice() : typeof o.next === "number" ? [...Array(o.next).keys()] : [];
+      n.voice = o.voice || "";
+      n.sfx = o.sfx !== false;
+      return n;
+    }
   } catch (e) {}
   return null;
 }
@@ -689,33 +652,20 @@ let st = load() || fresh();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 function fmt(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
 function today() { return fmt(new Date()); }
-const isLearned = (n) => st.learned.includes(n);
-const learnedKeys = () => [...new Set(st.learned.flatMap(keysOf))];
-// 練習次數（學會那次也算第 1 次）：決定拼字缺幾個字母
-const timesOf = (n) => isLearned(n) ? 1 + st.info[n].reviews : 0;
-// 星星：學會那天亮第 1 顆；之後同一句一天最多再亮 1 顆，最多 5 顆
-const starsOf = (n) => isLearned(n) ? Math.min(MAX_STARS, st.info[n].star) : 0;
-const doneToday = (n) => isLearned(n) && (st.info[n].learned === today() || st.info[n].lastReview === today());
-const totalStars = () => st.learned.reduce((a, n) => a + starsOf(n), 0);
-// pop：最後一顆是剛亮的，播放亮起來的動畫
-function starsHTML(n, pop = false) {
-  const k = starsOf(n), lit = pop && k > 0;
-  return `<span class="stars" aria-label="${k} 顆星">${"★".repeat(lit ? k - 1 : k)}${lit ? `<span class="pop">★</span>` : ""}<span class="off">${"★".repeat(MAX_STARS - k)}</span></span>`;
-}
-function recordSpell(k, clean) {
-  const w = st.words[k] || (st.words[k] = { seen: 0, first: 0 });
-  w.seen++;
-  if (clean) w.first++;
-}
-// 拼字缺幾個字母跟著這是第幾次練習：第 1 次缺 1 個，第 2 次缺 2 個，第 3 次缺 3 個，第 4 次起缺 4 個
-const missCount = (n) => Math.min(4, timesOf(n) + 1);
+const doneUnits = () => st.days[today()] || [];
+const totalDays = () => Object.values(st.days).filter((a) => a.length >= UNITS.length).length;
+// 單數日：動詞用聽的、名詞用看的；雙數日反過來。每天流程一樣，只是內容對調
+function verbListenToday() { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % 2 === 1; }
 
 /* ---------- 小工具 ---------- */
 const app = document.getElementById("app");
 const $ = (s, r = app) => r.querySelector(s);
 const $$ = (s, r = app) => [...r.querySelectorAll(s)];
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-const PLAY = '<svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="40" fill="rgba(255,255,255,.92)"/><path d="M34 26 L60 42 L34 58Z" fill="#1E6B66"/></svg>';
+function enHTML(n) { const ws = wordsOf(n); return ws.map((w, i) => (i === 2 ? `<span class="v">${w}</span>` : w) + (i === ws.length - 1 ? "." : "")).join(" "); }
+function zhHTML(n) { const s = S[n]; return s.zh.replace(s.zv, `<span class="v">${s.zv}</span>`); }
+// 先把 24 張圖載進來，作答時不會等圖
+for (let n = 0; n < 24; n++) { const im = new Image(); im.src = pic(n); }
 
 /* ---------- 朗讀聲音：家長選的優先，沒選就自動挑高音質的美式英文 ---------- */
 const VOICE_PREF = ["Ava", "Samantha", "Allison", "Zoe", "Nicky", "Evan", "Nathan", "Tom"];
@@ -754,12 +704,8 @@ function fillVoices() {
     ? `現在使用：${cur ? label(cur) : "系統預設"}，共 ${vs.length} 個英文聲音可選。`
     : "這台裝置沒有提供可選的英文聲音，會使用系統預設聲音。";
 }
-
 function speak(w) {
-  try {
-    const u = utter(w);
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
-  } catch (e) {}
+  try { const u = utter(w); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
 }
 // 先念完再執行 cb；念不出來或 onend 沒觸發時，用計時器保底
 function speakThen(w, cb) {
@@ -771,402 +717,6 @@ function speakThen(w, cb) {
     u.onend = fin; u.onerror = fin;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   } catch (e) { fin(); }
-}
-// 單獨念 "I" 時，語音會念成 "capital I"，改成照發音念
-const spoken = (w) => w === "I" ? "eye" : w;
-// 排隊念：不打斷前一個字，點很快也會一個一個念完；cb 在這一句念完後執行
-let queueEnd = 0;
-function sayQueued(w, cb) {
-  const now = Date.now();
-  queueEnd = Math.max(now, queueEnd) + Math.max(700, w.length * 110);
-  let done = false;
-  const fin = () => { if (!done) { done = true; cb && cb(); } };
-  setTimeout(fin, queueEnd - now + 400);
-  try {
-    const u = utter(w);
-    u.onend = fin; u.onerror = fin;
-    speechSynthesis.speak(u);
-  } catch (e) { fin(); }
-}
-function enHTML(n, tappable = false) {
-  const ws = wordsOf(n);
-  return ws.map((w, i) => {
-    const txt = w + (i === ws.length - 1 ? "." : "");
-    const inner = i === 2 ? `<span class="v">${txt}</span>` : txt;
-    return tappable ? `<button class="w" data-i="${i}">${inner}</button>` : inner;
-  }).join(" ");
-}
-function zhHTML(n) { const s = S[n]; return s.zh.replace(s.zv, `<span class="v">${s.zv}</span>`); }
-// 中文句子裡，標出這一題要拼的字
-function zhMark(n, k) {
-  const s = S[n], t = isVerb(k) ? s.zv : nounZh(n);
-  return s.zh.includes(t) ? s.zh.replace(t, `<span class="v">${t}</span>`) : s.zh;
-}
-// 英文句子，要拼的字挖空
-function frameHTML(n, k) {
-  const gap = `<button class="gap" id="sayw" aria-label="聽這個字怎麼念">？</button>`;
-  return isVerb(k) ? `I am ${gap} ${S[n].o}.` : `I am <span class="v">${S[n].v}</span> ${artOf(n)}${gap}.`;
-}
-function meaningOf(n, i) {
-  const s = S[n];
-  if (i === 0) return "我";
-  if (i === 1) return "是（I am ＋ 動詞-ing ＝ 我正在⋯）";
-  if (i === 2) return s.zv;
-  return s.om[i - 3] || "";
-}
-function wireWords(n) {
-  $$(".w").forEach((b) => b.onclick = () => {
-    const i = +b.dataset.i, w = wordsOf(n)[i];
-    speak(spoken(w));
-    $("#mean").innerHTML = `<b>${w}</b> ＝ ${meaningOf(n, i)}`;
-  });
-}
-function wordRow(k) {
-  return `<div class="wrow"><span class="we">${wText(k)}</span><span class="wz">${zhOf(k)}</span></div>`;
-}
-
-/* ---------- 影片 ---------- */
-let curVideo = null;
-const vsrc = (n) => `videos/${String(n + 1).padStart(2, "0")}.mp4`;
-// 看影片步驟：要不要播放由孩子決定
-function videoHTML(n) {
-  return `<div class="vid"><video src="${vsrc(n)}#t=0.6" playsinline preload="metadata"></video>
-    <button class="cover" aria-label="播放影片">${PLAY}</button></div>`;
-}
-// 拼字題：靜音自動重複播放，只給動作畫面當提示
-function loopHTML(n) {
-  return `<div class="vid small"><video src="${vsrc(n)}" muted autoplay loop playsinline preload="auto"></video></div>`;
-}
-function wireLoop() {
-  const v = $("video"); if (!v) return;
-  curVideo = v; v.muted = true;
-  const p = v.play(); if (p && p.catch) p.catch(() => {});
-}
-// onWatched：從頭看到最後才呼叫；影片載入失敗也呼叫，避免卡住
-function wireVideo(onWatched) {
-  const v = $("video"); if (!v) return;
-  curVideo = v;
-  const box = v.closest(".vid");
-  const play = () => {
-    try { v.pause(); v.currentTime = 0; } catch (e) {}
-    const p = v.play(); if (p && p.catch) p.catch(() => {});
-  };
-  v.addEventListener("playing", () => box.classList.add("playing"));
-  v.addEventListener("pause", () => box.classList.remove("playing"));
-  v.addEventListener("ended", () => { box.classList.remove("playing"); if (onWatched) onWatched(); });
-  v.addEventListener("error", () => onWatched && onWatched());
-  if (onWatched) setTimeout(() => { if (curVideo === v && v.readyState === 0) onWatched(); }, 15000);
-  $(".cover").onclick = play;
-  v.onclick = play;
-}
-function stopVideo() { try { curVideo && curVideo.pause(); } catch (e) {} curVideo = null; }
-
-/* ---------- 拼單字（字母磚） ---------- */
-// 挖空 count 個字母：先挖母音（a e i o u），不夠再挖子音；動詞結尾的 ing 不挖
-// 另外加 2 個干擾字母（1 個母音、1 個子音），都不是要填的字母
-const VOWELS = "aeiou";
-function spellPlan(word, count, verb) {
-  const end = verb && word.endsWith("ing") ? word.length - 3 : word.length;
-  const idx = [...Array(end).keys()];
-  const vow = shuffle(idx.filter((i) => VOWELS.includes(word[i])));
-  const con = shuffle(idx.filter((i) => !VOWELS.includes(word[i])));
-  const miss = [...vow, ...con].slice(0, Math.min(count, idx.length)).sort((a, b) => a - b);
-  const need = miss.map((i) => word[i]);
-  const pick = (abc) => shuffle(abc.split("").filter((c) => !need.includes(c)))[0];
-  const extra = [pick(VOWELS), pick("bcdfghklmnprstvwy")].filter(Boolean);
-  return { miss, tiles: shuffle([...need, ...extra]) };
-}
-// o = { n 句子, k 單字, miss 缺幾個字母, count 題數標籤, mount(html) 放上畫面, done(clean) 回傳完成訊息, nextLabel, next }
-// clean ＝ 沒按錯、沒用提示，一次就拼對
-function spellQ(o) {
-  const { n, k } = o, word = wText(k), plan = spellPlan(word, o.miss, isVerb(k));
-  let pos = 0, clean = true, locked = false;
-  const box = (i) => plan.miss.includes(i) ? `<span class="lt blank" data-p="${i}"></span>` : `<span class="lt given">${word[i]}</span>`;
-  o.mount(`<div class="card">
-    <div class="row" style="justify-content:space-between"><p class="ask">拼出「${zhOf(k, n)}」的英文</p>${o.count || ""}</div>
-    <p class="muted small">按句子裡的 <b style="color:var(--accent)">？</b> 可以聽這個字怎麼念。</p>
-    ${loopHTML(n)}
-    <div class="subs" id="sent"><p class="en frame">${frameHTML(n, k)}</p><p class="zh">${zhMark(n, k)}</p></div>
-    <div class="word">${[...word].map((_, i) => box(i)).join("")}</div>
-    <div class="tiles" id="tiles">${plan.tiles.map((c) => `<button class="tile letter" data-c="${c}">${c}</button>`).join("")}</div>
-    <p class="fb" id="fb"></p>
-    <div class="row" id="hintRow"><button class="btn ghost" id="hint">給我提示</button></div>
-    <button class="btn big" id="next" hidden></button>
-  </div>`);
-  wireLoop();
-  // 聽發音不算用提示：還是要自己把字拼出來
-  $("#sayw").onclick = () => {
-    const g = $("#sayw"); g.classList.add("say");
-    speakThen(word, () => g.classList.remove("say"));
-  };
-  const fb = $("#fb");
-  const want = () => word[plan.miss[pos]];
-  const mark = () => $$(".lt.blank").forEach((s) => s.classList.toggle("cur", +s.dataset.p === plan.miss[pos]));
-  const glowRight = () => {
-    const t = $$(".tile.letter").find((t) => !t.classList.contains("used") && t.dataset.c === want());
-    if (t) t.classList.add("glow");
-  };
-  mark();
-  $$(".tile.letter").forEach((b) => b.onclick = () => {
-    if (locked || pos >= plan.miss.length || b.classList.contains("used")) return;
-    if (b.dataset.c === want()) {
-      const s = $(`.lt[data-p="${plan.miss[pos]}"]`);
-      s.textContent = b.dataset.c; s.className = "lt fill";
-      b.classList.add("used"); $$(".tile").forEach((t) => t.classList.remove("glow"));
-      pos++;
-      fb.className = "fb"; fb.textContent = "";
-      mark();
-      if (pos === plan.miss.length) finish();
-    } else {
-      // 按錯：不扣分，亮出正確的字母，停 1 秒，避免一直亂按
-      clean = false; locked = true;
-      b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
-      glowRight();
-      fb.className = "fb try"; fb.textContent = "不是這個字母，看看發亮的那一個。";
-      setTimeout(() => { locked = false; }, 1000);
-    }
-  });
-  $("#hint").onclick = () => { clean = false; glowRight(); };
-  function finish() {
-    sfxWord();
-    $("#tiles").hidden = true; $("#hintRow").hidden = true;
-    $("#sent").innerHTML = `<p class="en">${enHTML(n)}</p><p class="zh">${zhHTML(n)}</p>`;
-    fb.className = clean ? "fb good" : "fb";
-    fb.innerHTML = o.done(clean);
-    const nx = $("#next");
-    nx.textContent = typeof o.nextLabel === "function" ? o.nextLabel() : o.nextLabel;
-    // 念完單字和整句，才出現下一步
-    speakThen(word, () => speakThen(enOf(n), () => { if (nx.isConnected) { nx.hidden = false; nx.focus(); } }));
-  }
-  $("#next").onclick = o.next;
-}
-
-/* ---------- 首頁：集點卡（想練哪一句、練幾句，都由孩子決定） ---------- */
-function header() {
-  return `<div class="top"><div class="brand"><h1>甜點廚房</h1><span>English Kitchen</span></div>
-    <button class="chip" id="toShelf">我的點心櫃 <b>${st.learned.length}/24</b> <b style="color:var(--gold)">★${totalStars()}</b></button></div>`;
-}
-function cellHTML(n) {
-  if (!isLearned(n)) return `<div class="cell"><button class="stamp" data-n="${n}" aria-label="學第 ${n + 1} 句">${n + 1}</button><span class="stars"></span><span class="today"></span></div>`;
-  const t = today(), I = st.info[n], td = doneToday(n);
-  const tag = I.learned === t ? `<span class="today new">✓ 今天新學</span>` : td ? `<span class="today done">✓ 今天練過</span>` : `<span class="today"></span>`;
-  return `<div class="cell"><button class="stamp got ${td ? "td" : ""}" data-n="${n}" aria-label="${D[n].name}${td ? "，今天練過" : ""}">${ART[n]}${td ? `<span class="chk">✓</span>` : ""}</button>${starsHTML(n)}${tag}</div>`;
-}
-function home() {
-  stopVideo();
-  L = null;
-  const nl = st.learned.length, td = st.learned.filter(doneToday).length;
-  app.innerHTML = header() + `<div class="card">
-      <div class="row" style="justify-content:space-between"><h3>集點卡</h3><span class="qcount">${nl} / 24　★ ${totalStars()}</span></div>
-      <p class="small">按<b>數字格子</b>：學新句子。按<b>點心</b>：看介紹、再練習一次。${nl === 24 ? "24 句都學會了，可以繼續練習集星星！" : ""}</p>
-      ${td ? `<p class="small tdsum">✓ 今天已經練了 ${td} 句（有綠色勾勾的就是）</p>` : ""}
-      <div class="stamps">${[...Array(24).keys()].map(cellHTML).join("")}</div>
-      <p class="muted small">每一句都是：看影片 → 拼單字 → 排句子 → 找錯句。同一句每天練習可以亮一顆 ★，最多 ${MAX_STARS} 顆。</p>
-    </div>
-    <div class="foot row" style="justify-content:center"><button class="linkish" id="toParent">家長區</button></div>`;
-  $("#toShelf").onclick = shelf;
-  $$(".stamp[data-n]").forEach((b) => b.onclick = () => {
-    const n = +b.dataset.n;
-    if (isLearned(n)) showDessert(n); else startItem(n, "new");
-  });
-  $("#toParent").onclick = parentGate;
-  window.scrollTo(0, 0);
-}
-
-/* ---------- 一句的流程（新句子和複習一樣）：看影片 → 拼單字 → 排句子 → 找錯句 ---------- */
-const STEP_NAMES = ["看影片", "拼單字", "排句子", "找錯句"];
-let L = null;
-function startItem(n, kind) {
-  L = { n, kind, step: 0, si: 0, mistakes: 0, spell: [], start: Date.now() };
-  runStep();
-}
-function lessonShell(body) {
-  const rail = STEP_NAMES.map((nm, i) => {
-    const c = i < L.step ? "done" : i === L.step ? "now" : "";
-    return `<div class="${c}"><span class="n">${i < L.step ? "✓" : i + 1}</span>${nm}</div>`;
-  }).join("");
-  const tag = L.kind === "new" ? `<span class="tag new">新句子</span>` : `<span class="tag">複習</span>`;
-  app.innerHTML = `<div class="top"><div class="brand"><h1>第 ${L.n + 1} 句</h1>${tag}</div>
-    <button class="chip" id="rest">休息一下</button></div>
-    <div class="rail" style="grid-template-columns:repeat(4,1fr)">${rail}</div>${body}`;
-  $("#rest").onclick = home;
-  window.scrollTo(0, 0);
-}
-function runStep() {
-  stopVideo();
-  [watch, spellStep, build, findWrong, itemDone][L.step]();
-}
-function nextStep() { L.step++; runStep(); }
-
-function watch() {
-  const n = L.n;
-  lessonShell(`<div class="card">
-    <p class="ask">請播放影片</p>
-    ${videoHTML(n)}
-    <div class="subs"><p class="en">${enHTML(n, true)}</p><p class="zh">${zhHTML(n)}</p></div>
-    <p class="meaning" id="mean">按一下英文單字，可以聽發音、看意思</p>
-    <div class="note"><b>I am ＋ 動詞-ing</b> ＝ 我正在做某件事。${TIPS[n] ? "<br>" + TIPS[n] : ""}</div>
-    <p class="muted small">等一下要拼出 <b style="font-family:var(--f-en)">${S[n].v}</b> 和 <b style="font-family:var(--f-en)">${nounOf(n)}</b>，看清楚它們怎麼拼。</p>
-    <p class="muted small" id="wait">按影片中間的播放鍵，看完一次就會出現下一步。</p>
-    <button class="btn big" id="go" hidden>下一步：拼單字</button>
-  </div>`);
-  wireVideo(() => { const g = $("#go"); if (g && g.hidden) { g.hidden = false; $("#wait").hidden = true; } });
-  wireWords(n);
-  $("#go").onclick = nextStep;
-}
-
-// 先拼動詞，再拼名詞；難度跟著這個字現在的階段
-function spellStep() {
-  const k = keysOf(L.n)[L.si];
-  spellQ({
-    n: L.n, k, miss: missCount(L.n),
-    count: `<span class="qcount">${L.si + 1} / 2</span>`,
-    mount: lessonShell,
-    done: (clean) => {
-      recordSpell(k, clean); save();
-      L.spell.push([k, clean]);
-      if (!clean) L.mistakes++;
-      return clean ? "一次就拼對！" : "拼好了！";
-    },
-    nextLabel: L.si === 0 ? "下一個字" : "下一步：排句子",
-    next: () => { stopVideo(); if (L.si === 0) { L.si = 1; spellStep(); } else { L.si = 0; nextStep(); } },
-  });
-}
-
-function build() {
-  const n = L.n;
-  const words = wordsOf(n);
-  let order = shuffle(words.map((_, i) => i));
-  if (order.every((v, i) => v === i)) order = order.reverse();
-  let placed = 0, locked = false;
-  lessonShell(`<div class="card">
-    <p class="ask">照順序按字卡，排出句子</p>
-    <p class="zh" style="text-align:center">${zhHTML(n)}</p>
-    <div class="slots" id="slots">${words.map(() => `<span class="slot"></span>`).join("")}</div>
-    <div class="tiles">${order.map((i) => `<button class="tile" data-i="${i}">${words[i]}</button>`).join("")}</div>
-    <p class="fb" id="fb"></p>
-    <div class="row"><button class="btn ghost" id="hint">給我提示</button></div>
-    <button class="btn big" id="next" hidden>下一步：找錯句</button>
-  </div>`);
-  const fb = $("#fb");
-  try { speechSynthesis.cancel(); } catch (e) {}
-  queueEnd = 0;
-  // 按對：字卡立刻移上去，並排隊念出；按錯：不移、不念，晃一下並停 1 秒
-  $$(".tile").forEach((b) => b.onclick = () => {
-    const i = +b.dataset.i;
-    if (locked || placed >= words.length || b.classList.contains("used")) return;
-    if (words[i] === words[placed]) {
-      $(".slot").outerHTML = `<span class="placed">${i === 2 ? `<span class="v">${words[i]}</span>` : words[i]}${placed === words.length - 1 ? "." : ""}</span>`;
-      b.classList.add("used"); $$(".tile").forEach((t) => t.classList.remove("glow"));
-      placed++;
-      fb.className = "fb"; fb.textContent = "";
-      sayQueued(spoken(words[i]));
-      if (placed === words.length) {
-        $(".tiles").hidden = true; $("#hint").hidden = true;
-        fb.className = "fb good"; fb.textContent = "全部排對了！";
-        sayQueued(enOf(n), () => { const nx = $("#next"); if (nx) nx.hidden = false; });
-      }
-    } else {
-      L.mistakes++; locked = true;
-      b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake");
-      fb.className = "fb try"; fb.textContent = "不是這個字。想想中文的順序，或按「給我提示」。";
-      setTimeout(() => { locked = false; }, 1000);
-    }
-  });
-  $("#hint").onclick = () => {
-    const t = $$(".tile").find((t) => !t.classList.contains("used") && words[+t.dataset.i] === words[placed]);
-    if (t) t.classList.add("glow");
-  };
-  $("#next").onclick = nextStep;
-}
-
-// 找錯句：一次一句，判斷這件事做得到（○）還是做不到（✕）
-// 共 4 句：隨機 1 句錯（3 對 1 錯）或 2 句錯（2 對 2 錯）；先念完句子才能作答；答錯不計入選錯次數，晃一下並停 1 秒再答
-function findWrong() {
-  const [a, b, bad, why] = F[L.n], [bad2, why2] = F2[L.n];
-  const good = shuffle([a, b, F3[L.n]]).map((s) => ({ s, bad: false }));
-  const wrong = shuffle([{ s: bad, bad: true, why }, { s: bad2, bad: true, why: why2 }]);
-  const items = Math.random() < 0.5 ? [...good.slice(0, 2), ...wrong] : [...good, wrong[0]];
-  L.fw = { items: shuffle(items), i: 0 };
-  oxQ();
-}
-function oxQ() {
-  const { items, i } = L.fw, it = items[i], last = i === items.length - 1;
-  lessonShell(`<div class="card">
-    <div class="row" style="justify-content:space-between"><p class="ask">這件事做得到嗎？</p><span class="qcount">${i + 1} / ${items.length}</span></div>
-    <p class="muted small">四句裡，有時一句做不到，有時兩句做不到。按句子可以再聽一次。</p>
-    <button class="opt find oxs" id="say">${glossHTML(it.s)}</button>
-    <div class="oxrow">
-      <button class="ox o" data-a="o" disabled>○<small>做得到</small></button>
-      <button class="ox x" data-a="x" disabled>✕<small>做不到</small></button>
-    </div>
-    <p class="fb" id="fb"></p>
-    <p class="why" id="why" hidden></p>
-    <button class="btn big" id="next" hidden>${last ? "完成這一句" : "下一句"}</button>
-  </div>`);
-  let busy = true;
-  const unlock = () => { busy = false; $$(".ox").forEach((x) => { x.disabled = false; }); };
-  speakThen(fEn(it.s), unlock);
-  $("#say").onclick = () => speak(fEn(it.s));
-  $$(".ox").forEach((btn) => btn.onclick = () => {
-    if (busy || !$("#next").hidden) return;
-    const fb = $("#fb");
-    if ((btn.dataset.a === "x") === it.bad) {
-      btn.classList.add("yes");
-      $$(".ox").forEach((x) => { if (x !== btn) x.disabled = true; });
-      fb.className = "fb good"; fb.textContent = it.bad ? "對！這件事做不到。" : "對！這件事做得到。";
-      if (it.bad) { $("#why").textContent = it.why; $("#why").hidden = false; }
-      sfxWord();
-      $("#next").hidden = false; $("#next").focus();
-    } else {
-      busy = true;
-      btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
-      fb.className = "fb try"; fb.textContent = it.bad ? "再想一想：這件事真的做得到嗎？" : "再想一想：這件事真的做不到嗎？";
-      setTimeout(() => { busy = false; }, 1000);
-    }
-  });
-  $("#next").onclick = () => { if (last) nextStep(); else { L.fw.i++; oxQ(); } };
-}
-
-function itemDone() {
-  const { n } = L;
-  const t = today();
-  const secs = Math.round((Date.now() - L.start) / 1000);
-  stopVideo();
-  const isNew = !isLearned(n);
-  const before = starsOf(n);
-  if (isNew) {
-    st.learned.push(n);
-    st.info[n] = { learned: t, reviews: 0, lastReview: "", star: 1, starOn: t };
-  } else {
-    const I = st.info[n];
-    I.reviews++;
-    I.lastReview = t;
-    if (I.starOn !== t && I.star < MAX_STARS) { I.star++; I.starOn = t; }
-  }
-  const newStar = starsOf(n) > before;
-  st.log.push({ kind: isNew ? "new" : "rev", n: n + 1, date: t, secs, mistakes: L.mistakes });
-  save();
-  sendReport(isNew ? "new" : "review", n, secs, L.mistakes, newStar, L.spell);
-  L = null;
-  const [cheerEn, cheerZh] = PRAISE[Math.floor(Math.random() * PRAISE.length)];
-  if (isNew) {
-    app.innerHTML = dessertCard(n, "pop", cheerEn, cheerZh);
-  } else {
-    const why = newStar ? "" : starsOf(n) >= MAX_STARS ? "5 顆星星都亮了，再練習一樣很棒！" : "這句今天已經亮過星星了，明天再練習可以再亮一顆。";
-    app.innerHTML = `<div class="card reveal pop">
-      <p class="cheer">${cheerEn}</p><p class="muted">${cheerZh}練習完成！</p>
-      ${ART[n]}
-      <div class="subs"><p class="en">${enHTML(n)}</p><p class="zh">${zhHTML(n)}</p></div>
-      ${newStar ? `<p class="starline">亮了一顆星星！</p>` : ""}
-      <p class="starline big">${starsHTML(n, newStar)}</p>
-      <p class="muted">這句已經練習 ${timesOf(n)} 次。${why}</p>
-      <button class="btn big" id="ok">回集點卡</button>
-    </div>`;
-  }
-  $("#ok").onclick = home;
-  window.scrollTo(0, 0);
-  celebrate(newStar, cheerEn);
 }
 
 /* ---------- 聲光鼓勵：音效用 Web Audio 即時產生，不用音檔 ---------- */
@@ -1190,13 +740,13 @@ function tone(freq, at, dur, vol = 0.16, type = "triangle") {
   o.connect(g); g.connect(a.destination);
   o.start(t0); o.stop(t0 + dur + 0.05);
 }
-// 拼完一個字：輕輕的「叮咚」
-function sfxWord() { if (sfxOn()) { tone(880, 0, 0.18, 0.12); tone(1320, 0.1, 0.3, 0.12); } }
-// 完成一句：上行的四個音；亮星星時再加兩聲閃亮的高音
-function sfxFanfare(star) {
+// 答對：輕輕的「叮咚」
+function sfxRight() { if (sfxOn()) { tone(880, 0, 0.18, 0.12); tone(1320, 0.1, 0.3, 0.12); } }
+// 完成單元：上行的四個音；四個單元都完成時再加兩聲閃亮的高音
+function sfxFanfare(big) {
   if (!sfxOn()) return;
   [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.4));
-  if (star) [1568, 2093].forEach((f, i) => tone(f, 0.62 + i * 0.12, 0.5, 0.1, "sine"));
+  if (big) [1568, 2093].forEach((f, i) => tone(f, 0.62 + i * 0.12, 0.5, 0.1, "sine"));
 }
 function confetti() {
   try { if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; } catch (e) {}
@@ -1225,71 +775,219 @@ function confetti() {
     if (el < LIFE) requestAnimationFrame(frame); else c.remove();
   })(t0);
 }
-// 完成一句：音效＋彩帶，接著用英文說一句稱讚
-function celebrate(star, cheerEn) {
-  sfxFanfare(star);
+function celebrate(big, cheerEn) {
+  sfxFanfare(big);
   confetti();
-  setTimeout(() => speak(cheerEn), star ? 1300 : 900);
+  setTimeout(() => speak(cheerEn), big ? 1300 : 900);
 }
 
-/* ---------- 點心 ---------- */
-function dessertCard(i, mode, cheerEn = "", cheerZh = "") {
+/* ---------- 首頁：今天的四個單元 ---------- */
+function header() {
+  const k = st.seen.length;
+  return `<div class="top"><div class="brand"><h1>甜點廚房</h1><span>English Kitchen</span></div>
+    <button class="chip" id="toBook">點心圖鑑 <b>${k}/24</b></button></div>`;
+}
+function home() {
+  stopUnit();
+  const done = doneUnits(), all = done.length >= UNITS.length, dd = st.dd[today()];
+  const vl = verbListenToday();
+  app.innerHTML = header() + `<div class="card">
+      <div class="row" style="justify-content:space-between"><h3>今天的四個單元</h3><span class="qcount">${done.length} / ${UNITS.length}</span></div>
+      <p class="small">每個單元大約 1 分鐘：先「聽」英文，再「看」英文，選出對的圖。今天<b>${vl ? "動詞用聽的、名詞用看的" : "名詞用聽的、動詞用看的"}</b>。</p>
+      <div class="units">${UNITS.map((u, i) => {
+        const ok = done.includes(i);
+        return `<button class="unit ${ok ? "done" : ""}" data-u="${i}">
+          <span class="uic">${u.icon}</span><b>單元 ${i + 1}</b><span class="un">${u.name}</span>
+          <span class="ust">${ok ? "✓ 今天完成" : "6 句・約 1 分鐘"}</span></button>`;
+      }).join("")}</div>
+      ${all && dd != null ? `<button class="mini" id="todayD">${ART[dd]}<span><b>今天的點心：${D[dd].name}</b><br><span class="muted small">四個單元都完成了！按這裡看介紹</span></span></button>` : ""}
+      <p class="muted small">累計完成 <b>${totalDays()}</b> 天（四個單元都做完算一天）。做完的單元也可以再練一次。</p>
+    </div>
+    <div class="foot row" style="justify-content:center"><button class="linkish" id="toParent">家長區</button></div>`;
+  $("#toBook").onclick = book;
+  $$(".unit").forEach((b) => b.onclick = () => startUnit(+b.dataset.u));
+  if ($("#todayD")) $("#todayD").onclick = () => showDessert(dd);
+  $("#toParent").onclick = parentGate;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 單元：第 1 輪「聽」6 題 → 第 2 輪「看」6 題 → 答錯的最後再一次 ---------- */
+let U = null;
+function stopUnit() { U = null; try { speechSynthesis.cancel(); } catch (e) {} }
+function startUnit(u) {
+  const vl = verbListenToday();
+  const items = UNITS[u].items;
+  const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
+  U = { u, i: 0, start: Date.now(), res: [], qs: [...round("listen", vl ? "v" : "o"), ...round("read", vl ? "o" : "v")] };
+  unitQ();
+}
+// 4 個選項：對的 1 張＋3 張干擾圖；考動詞時優先放容易搞混的動詞，考名詞時名詞不重複
+function makeOpts(q) {
+  const others = [...Array(24).keys()].filter((m) => m !== q.n);
+  const score = (m) => {
+    let s = Math.random();
+    if (unitOf(m) === unitOf(q.n)) s += 1;
+    if (q.kind === "v" && CONFUSE.some((g) => g.includes(S[q.n].v) && g.includes(S[m].v))) s += 2;
+    return s;
+  };
+  const picked = [], groups = new Set([nounGroup(q.n)]);
+  for (const m of others.sort((a, b) => score(b) - score(a))) {
+    if (q.kind === "o" && groups.has(nounGroup(m))) continue; // 考名詞：不能有第二張同樣名詞的圖
+    picked.push(m); groups.add(nounGroup(m));
+    if (picked.length === 3) break;
+  }
+  return shuffle([q.n, ...picked]);
+}
+function unitQ() {
+  if (U.i >= U.qs.length) return unitDone();
+  const q = U.qs[U.i], u = UNITS[U.u];
+  const word = wordOf(q.n, q.kind), zh = zhOfW(q.n, q.kind), listen = q.mode === "listen";
+  const opts = makeOpts(q);
+  const label = q.retry ? "再一次" : listen ? "第 1 輪：聽" : "第 2 輪：看";
+  const dots = U.qs.map((_, i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("");
+  app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
+    <div class="row" style="justify-content:space-between"><span class="round">${label}</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
+    <span class="dots">${dots}</span>
+    <div class="card">
+      <p class="ask" style="text-align:center">${listen ? "聽英文，選出對的圖" : "看英文，選出對的圖"}</p>
+      <div class="qprompt">${listen ? `<button class="hear" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button>` : `<p class="bigword">${word}</p>`}</div>
+      <div class="pics">${opts.map((m) => `<button class="pic" data-m="${m}" disabled><img src="${pic(m)}" alt=""></button>`).join("")}</div>
+      <p class="meaning2" id="mean">&nbsp;</p>
+    </div>`;
+  $("#rest").onclick = home;
+  const me = U;
+  let t0 = 0, answered = false;
+  const open = () => { if (U !== me || answered) return; $$(".pic").forEach((b) => { b.disabled = false; }); t0 = performance.now(); };
+  if (listen) {
+    const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => { h.classList.remove("say"); open(); }); };
+    hear();
+    $("#hear").onclick = () => { if (!answered) hear(); };
+  } else open();
+  $$(".pic").forEach((b) => b.onclick = () => {
+    if (answered || b.disabled) return;
+    answered = true;
+    const ms = Math.round(performance.now() - t0);
+    const m = +b.dataset.m;
+    const ok = q.kind === "v" ? m === q.n : nounGroup(m) === nounGroup(q.n);
+    $$(".pic").forEach((x) => { x.disabled = true; });
+    $("#mean").innerHTML = `<b>${word}</b> ＝ ${zh}`;
+    if (!q.retry) record(q, ok, ms);
+    if (ok) {
+      b.classList.add("yes");
+      sfxRight();
+      speakThen(word, () => setTimeout(next, 350));
+    } else {
+      b.classList.add("no", "shake");
+      $(`.pic[data-m="${q.n}"]`).classList.add("glow");
+      if (!q.retry) U.qs.push({ ...q, retry: true });
+      speakThen(word, () => setTimeout(next, 1100));
+    }
+    function next() { if (U !== me) return; U.i++; unitQ(); }
+  });
+}
+function record(q, ok, ms) {
+  const k = keyOf(q.n, q.kind);
+  const h = st.words[k] || (st.words[k] = []);
+  h.push({ d: today(), ok, ms });
+  if (h.length > 30) h.splice(0, h.length - 30);
+  U.res.push({ n: q.n, kind: q.kind, ok, ms });
+  save();
+}
+function unitDone() {
+  const t = today(), me = U;
+  const secs = Math.round((Date.now() - me.start) / 1000);
+  const ok = me.res.filter((r) => r.ok).length, total = me.res.length;
+  const label = (r) => `${wordOf(r.n, r.kind)}（${zhOfW(r.n, r.kind)}）`;
+  const wrong = me.res.filter((r) => !r.ok).map(label), slow = me.res.filter((r) => r.ok && r.ms > SLOW_MS).map(label);
+  const before = doneUnits().length >= UNITS.length;
+  const days = st.days[t] || (st.days[t] = []);
+  if (!days.includes(me.u)) days.push(me.u);
+  const dayNow = !before && days.length >= UNITS.length;
+  if (dayNow) {
+    // 四個單元都完成：揭曉今天的點心，先介紹還沒看過的
+    const next = [...Array(24).keys()].find((i) => !st.seen.includes(i));
+    const dd = next != null ? next : (totalDays() - 1) % 24;
+    st.dd[t] = dd;
+    if (!st.seen.includes(dd)) st.seen.push(dd);
+  }
+  st.log.push({ kind: "unit", date: t, unit: me.u + 1, secs, ok, total, wrong, slow });
+  if (st.log.length > 400) st.log.splice(0, st.log.length - 400);
+  save();
+  sendUnit(me.u, secs, ok, total, wrong, slow);
+  U = null;
+  const [cheerEn, cheerZh] = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+  const nextU = UNITS.findIndex((_, i) => !doneUnits().includes(i));
+  const dd = st.dd[t];
+  app.innerHTML = `<div class="card reveal pop">
+      <p class="cheer">${cheerEn}</p><p class="muted">${cheerZh}</p>
+      <p class="dname">單元 ${me.u + 1}「${UNITS[me.u].name}」完成！</p>
+      <p class="starline">${ok === total ? `${total} 題全部一次就答對！` : `一次就答對 ${ok} 題，其他的最後也練好了！`}</p>
+      <p class="muted small">按句子可以再聽一次：</p>
+      <div class="slist">${UNITS[me.u].items.map((n) => `<button class="srow2" data-n="${n}"><img src="${pic(n)}" alt=""><span><span class="sen">${enHTML(n)}</span><br><span class="szh">${S[n].zh}</span></span></button>`).join("")}</div>
+    </div>
+    ${dayNow ? `<div class="card reveal pop">
+      <p class="cheer">四個單元都完成了！</p>
+      <p class="muted">今天的點心是：</p>
+      ${ART[dd]}
+      <div><p class="dname">${D[dd].name}</p><p class="dname-en">${D[dd].en}</p></div>
+      <div class="facts"><div><b>來自</b>${D[dd].from}</div><div><b>小知識</b>${D[dd].fact}</div></div>
+      <p class="muted small">累計完成 ${totalDays()} 天。明天再來！</p>
+    </div>` : ""}
+    <div class="row">
+      ${nextU >= 0 ? `<button class="btn big" id="nextU">下一個：單元 ${nextU + 1}　${UNITS[nextU].name}</button>` : ""}
+      <button class="btn ${nextU >= 0 ? "ghost" : "big"}" id="ok" style="width:100%">回首頁</button>
+    </div>`;
+  $$(".srow2").forEach((b) => b.onclick = () => speak(enOf(+b.dataset.n)));
+  $("#ok").onclick = home;
+  if ($("#nextU")) $("#nextU").onclick = () => startUnit(nextU);
+  window.scrollTo(0, 0);
+  celebrate(dayNow, cheerEn);
+}
+
+/* ---------- 點心圖鑑 ---------- */
+function dessertCard(i) {
   const d = D[i];
-  const pop = mode === "pop";
-  const td = !pop && doneToday(i);
-  return `<div class="card reveal ${pop ? "pop" : ""}">
-    ${pop ? `<p class="cheer">${cheerEn}</p><p class="muted">${cheerZh}集點卡蓋了第 ${i + 1} 格，你得到：</p>` : ""}
+  return `<div class="card reveal">
     ${ART[i]}
     <div><p class="dname">${d.name}</p><p class="dname-en">${d.en}</p></div>
-    ${pop ? `<p class="starline">亮了第一顆星星！</p><p class="starline big">${starsHTML(i, true)}</p>` : ""}
-    ${td ? `<p class="tdline">✓ 今天練過了${starsOf(i) < MAX_STARS ? "，明天再練習可以再亮一顆 ★" : ""}</p>` : ""}
-    <div class="facts"><div><b>來自</b>${d.from}</div><div><b>小知識</b>${d.fact}</div><div><b>學到的句子</b><span style="font-family:var(--f-en);font-weight:600">${enHTML(i)}</span></div>
-    <div class="wlist">${keysOf(i).map((k) => wordRow(k)).join("")}</div>
-    ${!pop ? `<div><b>星星</b><span class="starline" style="font-size:17px">${starsHTML(i)}</span>　練習 ${timesOf(i)} 次</div>` : ""}</div>
-    ${pop ? `<p class="small">之後每天練習這一句，可以再亮一顆，最多 ${MAX_STARS} 顆。按集點卡上的點心，就可以再練習。</p><button class="btn big" id="ok">回集點卡</button>` : `<div class="btn2"><button class="btn ghost" id="ok">關閉</button><button class="btn" id="rev">再練習</button></div>`}
+    <div class="facts"><div><b>來自</b>${d.from}</div><div><b>小知識</b>${d.fact}</div></div>
+    <button class="btn big" id="ok">關閉</button>
   </div>`;
 }
 function showDessert(i) {
   const ov = document.createElement("div");
   ov.className = "overlay";
-  ov.innerHTML = dessertCard(i, "view");
+  ov.innerHTML = dessertCard(i);
   document.body.appendChild(ov);
   const close = () => ov.remove();
   ov.querySelector("#ok").onclick = close;
-  ov.querySelector("#rev").onclick = () => { close(); startItem(i, "rev"); };
   ov.onclick = (e) => { if (e.target === ov) close(); };
 }
-function shelf() {
-  stopVideo();
-  L = null;
-  app.innerHTML = `<div class="top"><div class="brand"><h1>我的點心櫃</h1><span>${st.learned.length} / 24　★ ${totalStars()}</span></div>
+function book() {
+  stopUnit();
+  app.innerHTML = `<div class="top"><div class="brand"><h1>點心圖鑑</h1><span>${st.seen.length} / 24</span></div>
     <button class="chip" id="back">回首頁</button></div>
-    <p class="muted small">按英文句子可以聽朗讀；按點心可以看介紹、再練習。</p>
-    <div class="shelf-list">${D.map((d, i) => isLearned(i)
-      ? `<div class="srow"><button class="sart" data-i="${i}" aria-label="${d.name}">${ART[i]}</button>
-          <div class="stext"><button class="sname" data-i="${i}">${d.name}</button>
-          <button class="ssay" data-n="${i}"><span class="sen">${enHTML(i)}</span><span class="szh">${S[i].zh}</span></button>
-          <span class="starline" style="font-size:15px">${starsHTML(i)}${doneToday(i) ? `　<span class="tdsum" style="font-size:14px">✓ 今天練過</span>` : ""}</span></div></div>`
-      : `<div class="srow locked"><div class="sart"><span class="q">?</span></div><div class="stext"><span class="muted">第 ${i + 1} 句</span></div></div>`).join("")}</div>`;
+    <p class="muted small">每天四個單元都完成，就會認識一種新的點心。按點心可以看介紹。</p>
+    <div class="shelf">${D.map((d, i) => st.seen.includes(i)
+      ? `<button class="dess" data-i="${i}">${ART[i]}<span class="dn">${d.name}</span></button>`
+      : `<div class="dess locked"><span class="q">?</span></div>`).join("")}</div>`;
   $("#back").onclick = home;
-  $$(".sart[data-i], .sname").forEach((b) => b.onclick = () => showDessert(+b.dataset.i));
-  $$(".ssay").forEach((b) => b.onclick = () => speak(enOf(+b.dataset.n)));
+  $$(".dess[data-i]").forEach((b) => b.onclick = () => showDessert(+b.dataset.i));
   window.scrollTo(0, 0);
 }
 
-/* ---------- 寄信通知：每練習完一句（新句或複習）都寄 ---------- */
-function sendReport(kind, n, secs, mistakes, newStar, spell) {
+/* ---------- 寄信通知：每完成一個單元就寄 ---------- */
+function sendUnit(u, secs, ok, total, wrong, slow) {
   queueReport({
-    kind, date: today(), n: n + 1, sentence: enOf(n), zh: S[n].zh,
-    dessert: D[n].name, dessertEn: D[n].en, minutes: Math.round(secs / 6) / 10, mistakes,
-    reviews: st.info[n].reviews, times: timesOf(n), stars: starsOf(n), newStar,
-    words: (spell || []).map(([k, ok]) => `${wText(k)}（${zhOf(k, n)}）${ok ? "一次就拼對" : "有拼錯或用了提示"}`).join("、"),
-    collected: st.learned.length, totalStars: totalStars(),
+    kind: "unit", date: today(), unit: u + 1, unitName: UNITS[u].name,
+    minutes: Math.round(secs / 6) / 10, ok, total,
+    wrong: wrong.join("、"), slow: slow.join("、"),
+    mode: verbListenToday() ? "動詞用聽的、名詞用看的" : "名詞用聽的、動詞用看的",
+    doneToday: doneUnits().length, totalDays: totalDays(),
   });
 }
 function queueReport(body) {
   if (!REPORT_URL) return;
-  st.outbox = st.outbox || [];
   st.outbox.push({ token: REPORT_TOKEN, ...body });
   save();
   flushReports();
@@ -1314,8 +1012,17 @@ function postReport(body) {
 window.addEventListener("online", flushReports);
 
 /* ---------- 家長區 ---------- */
+// 每個字的狀態：看最近 5 次作答
+function wordStatus(h) {
+  if (!h || !h.length) return { rank: 3, text: "還沒練過" };
+  const last = h.slice(-5), okRate = last.filter((x) => x.ok).length / last.length;
+  const fast = h.slice(-3);
+  if (fast.length >= 3 && fast.every((x) => x.ok && x.ms <= SLOW_MS)) return { rank: 2, text: "✓ 已經很熟" };
+  if (okRate < 0.6) return { rank: 0, text: "要加強" };
+  return { rank: 1, text: "還要想一下" };
+}
 function parentGate() {
-  stopVideo();
+  stopUnit();
   app.innerHTML = `<div class="top"><div class="brand"><h1>家長區</h1></div><button class="chip" id="back">回首頁</button></div>
     <div class="card"><p>請家長回答：<b style="font-family:var(--f-en)">6 × 7 − 5 =</b></p>
     <div class="row"><input id="ans" type="number" inputmode="numeric" aria-label="答案"><button class="btn" id="enter">進入</button></div><p class="fb" id="fb"></p></div>`;
@@ -1323,31 +1030,27 @@ function parentGate() {
   $("#enter").onclick = () => { if ($("#ans").value.trim() === "37") parent(); else { $("#fb").className = "fb try"; $("#fb").textContent = "答案不對。"; } };
 }
 function parent(confirmReset = false) {
-  const TYPE = { daily: "今日出爐", rev: "複習", new: "新句" };
-  const rows = st.log.slice().reverse().map((e) => {
-    const what = e.kind === "daily" ? `${e.total} 個字` : `第 ${e.n} 句 ${S[e.n - 1].v}`;
-    const res = e.kind === "daily"
-      ? `一次就對 ${e.clean}/${e.total}${e.stuck && e.stuck.length ? `；卡住：${e.stuck.join("、")}` : ""}`
-      : `選錯 ${e.mistakes}`;
-    return `<tr><td>${e.date}</td><td>${TYPE[e.kind] || e.kind}</td><td>${what}</td><td>${Math.max(1, Math.round(e.secs / 60))} 分</td><td>${res}</td></tr>`;
-  }).join("");
-  const rate = (k) => { const w = st.words[k]; return w.seen ? w.first / w.seen : 2; };
-  const wk = learnedKeys().filter((k) => st.words[k]).sort((a, b) => rate(a) - rate(b));
-  const wrows = wk.map((k) => {
-    const w = st.words[k];
-    return `<tr><td style="font-family:var(--f-en)">${wText(k)}</td><td>${zhOf(k)}</td><td>${w.first} / ${w.seen}</td></tr>`;
-  }).join("");
+  const words = ALL_WORDS.map((w) => {
+    const h = st.words[w.k] || [], s = wordStatus(h), last = h.slice(-5);
+    const okN = last.filter((x) => x.ok).length;
+    const okMs = h.filter((x) => x.ok).slice(-5).map((x) => x.ms);
+    const avg = okMs.length ? (okMs.reduce((a, b) => a + b, 0) / okMs.length / 1000).toFixed(1) + " 秒" : "—";
+    return { ...w, s, rate: last.length ? `${okN} / ${last.length}` : "—", avg };
+  }).sort((a, b) => a.s.rank - b.s.rank);
+  const wrows = words.map((w) => `<tr><td style="font-family:var(--f-en)">${wordOf(w.n, w.kind)}</td><td>${zhOfW(w.n, w.kind)}</td><td>${w.kind === "v" ? "動詞" : "名詞"}</td><td>${w.s.text}</td><td>${w.rate}</td><td>${w.avg}</td></tr>`).join("");
+  const rows = st.log.filter((e) => e.kind === "unit").slice().reverse().map((e) =>
+    `<tr><td>${e.date}</td><td>單元 ${e.unit} ${UNITS[e.unit - 1].name}</td><td>${e.secs} 秒</td><td>${e.ok} / ${e.total}</td><td>${[e.wrong.length ? "答錯：" + e.wrong.join("、") : "", e.slow.length ? "較慢：" + e.slow.join("、") : ""].filter(Boolean).join("；") || "—"}</td></tr>`).join("");
   app.innerHTML = `<div class="top"><div class="brand"><h1>家長區</h1></div><button class="chip" id="back">回首頁</button></div>
-    <div class="card"><h3>單字進度</h3>
-      <p class="muted small">已學會 ${st.learned.length} / 24 句，星星共 ${totalStars()} 顆。「一次就對」＝拼單字時沒按錯、沒用提示的次數 / 拼過的次數；最常卡住的字排在最上面。</p>
-      <div class="tbl"><table><thead><tr><th>英文</th><th>中文</th><th>一次就對</th></tr></thead><tbody>${wrows || `<tr><td colspan="3" class="muted">還沒有拼過單字</td></tr>`}</tbody></table></div>
+    <div class="card"><h3>單字狀態</h3>
+      <p class="muted small">24 個動詞＋${ALL_WORDS.length - 24} 個名詞（lemon 和 lemons 算同一個），都看最近 5 次作答。「已經很熟」＝最近 3 次都在 3 秒內答對；「要加強」＝最近 5 次答對不到六成。平均時間只算答對的題目，從選項可以按的那一刻開始算。</p>
+      <div class="tbl"><table><thead><tr><th>英文</th><th>中文</th><th>詞性</th><th>狀態</th><th>答對</th><th>平均</th></tr></thead><tbody>${wrows}</tbody></table></div>
     </div>
     <div class="card"><h3>學習紀錄</h3>
-      <p class="muted small">紀錄只存在這台裝置上。新句和複習的選錯次數包含拼單字和排句子，不含找錯句。</p>
-      <div class="tbl"><table><thead><tr><th>日期</th><th>類型</th><th>內容</th><th>時間</th><th>結果</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">還沒有紀錄</td></tr>`}</tbody></table></div>
+      <p class="muted small">累計完成 ${totalDays()} 天。紀錄只存在這台裝置上。「一次就答對」不含最後再一次的題目。</p>
+      <div class="tbl"><table><thead><tr><th>日期</th><th>單元</th><th>時間</th><th>一次就答對</th><th>答錯、較慢的字</th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="muted">還沒有紀錄</td></tr>`}</tbody></table></div>
     </div>
     <div class="card"><h3>完成通知</h3>
-      <p class="small">${REPORT_URL ? `每練習完一句（新句或複習），會自動通知 ${REPORT_TO}。` : `尚未設定寄信網址，目前不會寄出通知。`}</p>
+      <p class="small">${REPORT_URL ? `每完成一個單元，會自動通知 ${REPORT_TO}。` : `尚未設定寄信網址，目前不會寄出通知。`}</p>
       ${st.outbox && st.outbox.length ? `<p class="small muted">有 ${st.outbox.length} 封通知等網路恢復後寄出。</p>` : ""}
       ${REPORT_URL ? `<div class="row"><button class="btn ghost" id="testMail">寄一封測試信</button></div><p class="fb" id="mailFb"></p>` : ""}</div>
     <div class="card"><h3>朗讀聲音</h3>
@@ -1355,26 +1058,26 @@ function parent(confirmReset = false) {
       <div class="row"><select id="voice" aria-label="朗讀聲音"></select><button class="btn ghost" id="tryVoice">試聽</button></div>
       <p class="small muted" id="voiceNow"></p></div>
     <div class="card"><h3>音效</h3>
-      <label class="row"><input type="checkbox" id="sfx" ${sfxOn() ? "checked" : ""}> 拼完單字、完成一句時播放音效</label>
-      <p class="muted small">孩子對聲音敏感時可以關掉。完成一句時的彩帶和英文稱讚會保留。</p></div>
+      <label class="row"><input type="checkbox" id="sfx" ${sfxOn() ? "checked" : ""}> 答對、完成單元時播放音效</label>
+      <p class="muted small">孩子對聲音敏感時可以關掉。完成單元時的彩帶和英文稱讚會保留。</p></div>
     <div class="card"><h3>重設</h3>
-      <div class="row"><button class="btn ghost" id="reset">${confirmReset ? "再按一次，確定清除全部進度" : "清除全部進度"}</button></div></div>`;
+      <div class="row"><button class="btn ghost" id="reset">${confirmReset ? "再按一次，確定清除全部紀錄" : "清除全部紀錄"}</button></div></div>`;
   $("#back").onclick = home;
   fillVoices();
   try { speechSynthesis.onvoiceschanged = () => { if ($("#voice")) fillVoices(); }; } catch (e) {}
-  $("#voice").onchange = () => { st.voice = $("#voice").value; save(); fillVoices(); speak("I am chopping onions."); };
+  $("#voice").onchange = () => { st.voice = $("#voice").value; save(); fillVoices(); speak("whisking"); };
   $("#tryVoice").onclick = () => speak("I am chopping onions.");
   $("#sfx").onchange = () => { st.sfx = $("#sfx").checked; save(); if (st.sfx) sfxFanfare(true); };
   const tm = $("#testMail");
   if (tm) tm.onclick = () => {
     tm.disabled = true;
-    postReport({ token: REPORT_TOKEN, kind: "test", date: today(), collected: st.learned.length })
+    postReport({ token: REPORT_TOKEN, kind: "test", date: today(), totalDays: totalDays() })
       .then(() => { $("#mailFb").className = "fb good"; $("#mailFb").textContent = `已送出，請到 ${REPORT_TO} 收信（可能要等 1 分鐘）。`; })
       .catch(() => { $("#mailFb").className = "fb try"; $("#mailFb").textContent = "送不出去，請確認 iPad 有連上網路。"; tm.disabled = false; });
   };
   $("#reset").onclick = () => {
     if (!confirmReset) return parent(true);
-    st = { ...fresh(), voice: st.voice || "", sfx: sfxOn() }; save(); home();
+    st = { ...fresh(), voice: st.voice || "", sfx: sfxOn(), seen: st.seen.slice() }; save(); home();
   };
 }
 
