@@ -461,6 +461,19 @@ label.row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake, .wpick.shake { animation: none; }
 }
+/* 第 4 部分：找錯句 */
+.dgrp.gf em { color: var(--ok); } .dgrp.gf i.done { background: var(--ok); border-color: var(--ok); }
+.round.rf, .kf { color: var(--ok); }
+.opt.find.oxs { width: 100%; }
+.oxs .gloss { justify-content: center; }
+@media (min-width: 700px) {
+  .oxs .gloss { gap: 16px; }
+  .oxs .gloss .ge { font-size: 34px; }
+  .oxs .gloss .gz { font-size: 19px; }
+  .oxrow { max-width: 560px; margin: 0 auto; width: 100%; }
+  .ox { min-height: 130px; font-size: 64px; }
+  .ox small { font-size: 19px; }
+}
 </style>
 </head>
 <body>
@@ -706,6 +719,97 @@ const OLD_KEYS = ["dessert-kitchen-v2", "dessert-kitchen-v1"];
 // rounds 累計輪數；cur 這一輪已完成的單元（六個都做完算一輪，跨天也算）
 // words[key] 最近的作答紀錄 [{ d 日期, ok 第一次就對, ms 反應時間 }]
 const MAX_STARS = 20;
+/* ---------- 第 4 部分：找錯句（沿用點心廚房24句2的句子） ---------- */
+// [影片原本的, 新的, 錯句, 理由]，每句是 [動詞, 名詞, 動詞中文, 名詞中文]
+const F = [
+  [["Chop", "the onions", "切碎", "洋蔥"], ["Chop", "the carrots", "切碎", "紅蘿蔔"], ["Chop", "the milk", "切碎", "牛奶"], "牛奶是液體，不能用刀切。"],
+  [["Fry", "the eggs", "煎", "蛋"], ["Fry", "the fish", "煎", "魚"], ["Fry", "the water", "煎", "水"], "水是液體，不能放在鍋子裡煎。"],
+  [["Flip", "the pancakes", "翻", "鬆餅"], ["Flip", "the burger", "翻", "漢堡肉"], ["Flip", "the soup", "翻", "湯"], "湯是液體，翻不過來。"],
+  [["Roast", "the chicken", "烤", "雞"], ["Roast", "the potatoes", "烤", "馬鈴薯"], ["Roast", "the ice", "烤", "冰塊"], "冰塊一烤就融化了。"],
+  [["Knead", "the dough", "揉", "麵團"], ["Knead", "the clay", "揉", "黏土"], ["Knead", "the juice", "揉", "果汁"], "果汁是液體，不能揉。"],
+  [["Squeeze", "a lemon", "擠", "檸檬"], ["Squeeze", "an orange", "擠", "柳橙"], ["Squeeze", "a stone", "擠", "石頭"], "石頭太硬，擠不出汁。"],
+  [["Slice", "the bread", "切片", "麵包"], ["Slice", "the cheese", "切片", "起司"], ["Slice", "the water", "切片", "水"], "水是液體，切不成片。"],
+  [["Mash", "the potatoes", "搗成泥", "馬鈴薯"], ["Mash", "the bananas", "搗成泥", "香蕉"], ["Mash", "the spoon", "搗成泥", "湯匙"], "湯匙是金屬做的，搗不爛。"],
+  [["Crack", "the eggs", "敲開", "蛋"], ["Crack", "the nuts", "敲開", "堅果"], ["Crack", "the milk", "敲開", "牛奶"], "牛奶沒有殼，不用敲開。"],
+  [["Scale", "the fish", "刮魚鱗", "魚"], ["Scale", "the salmon", "刮魚鱗", "鮭魚"], ["Scale", "the apple", "刮魚鱗", "蘋果"], "蘋果沒有魚鱗。"],
+  [["Carve", "the turkey", "分切", "火雞"], ["Carve", "the pumpkin", "雕刻", "南瓜"], ["Carve", "the tea", "分切", "茶"], "茶是液體，不能切。"],
+  [["Whisk", "the eggs", "攪打", "蛋"], ["Whisk", "the cream", "攪打", "鮮奶油"], ["Whisk", "the carrots", "攪打", "紅蘿蔔"], "紅蘿蔔是硬的，打蛋器打不動。"],
+  [["Dice", "the apple", "切丁", "蘋果"], ["Dice", "the tomatoes", "切丁", "番茄"], ["Dice", "the soup", "切丁", "湯"], "湯是液體，切不成小塊。"],
+  [["Zest", "the lemons", "刨皮", "檸檬"], ["Zest", "the oranges", "刨皮", "柳橙"], ["Zest", "the milk", "刨皮", "牛奶"], "牛奶沒有皮可以刨。"],
+  [["Peel", "the orange", "剝", "柳橙"], ["Peel", "the banana", "剝", "香蕉"], ["Peel", "the rice", "剝", "白飯"], "白飯沒有皮可以剝。"],
+  [["Pour", "the water", "倒", "水"], ["Pour", "the milk", "倒", "牛奶"], ["Pour", "the bread", "倒", "麵包"], "麵包是固體，不能像水一樣倒出來。"],
+  [["Wash", "the vegetables", "洗", "蔬菜"], ["Wash", "the dishes", "洗", "碗盤"], ["Wash", "the sugar", "洗", "糖"], "糖一碰到水就溶化了。"],
+  [["Toast", "the bread", "烤", "麵包"], ["Toast", "the marshmallows", "烤", "棉花糖"], ["Toast", "the juice", "烤", "果汁"], "果汁是液體，不能放進烤麵包機。"],
+  [["Bake", "the cookies", "烤", "餅乾"], ["Bake", "the cake", "烤", "蛋糕"], ["Bake", "the ice cream", "烤", "冰淇淋"], "冰淇淋一烤就融化了。"],
+  [["Stir", "the coffee", "攪拌", "咖啡"], ["Stir", "the soup", "攪拌", "湯"], ["Stir", "the bread", "攪拌", "麵包"], "麵包是固體，不能用湯匙攪拌。"],
+  [["Grate", "the cheese", "磨", "起司"], ["Grate", "the carrots", "刨絲", "紅蘿蔔"], ["Grate", "the milk", "磨", "牛奶"], "牛奶是液體，不能磨。"],
+  [["Whip", "the cream", "打發", "鮮奶油"], ["Whip", "the egg whites", "打發", "蛋白"], ["Whip", "the bread", "打發", "麵包"], "麵包不會被打出泡泡。"],
+  [["Crush", "the garlic", "壓碎", "大蒜"], ["Crush", "the cookies", "壓碎", "餅乾"], ["Crush", "the soup", "壓碎", "湯"], "湯是液體，壓不碎。"],
+  [["Boil", "the water", "燒開", "水"], ["Boil", "the eggs", "煮", "蛋"], ["Boil", "the paper", "煮", "紙"], "紙不是食物，一煮就爛掉。"],
+];
+// 每一句再多一個錯句：[錯句, 理由]，和 F 的錯句一起用，讓找錯句有時 1 句錯、有時 2 句錯
+const F2 = [
+  [["Chop", "the soup", "切碎", "湯"], "湯是液體，不能用刀切碎。"],
+  [["Fry", "the ice cream", "煎", "冰淇淋"], "冰淇淋一下鍋就融化了。"],
+  [["Flip", "the milk", "翻", "牛奶"], "牛奶是液體，翻不過來。"],
+  [["Roast", "the juice", "烤", "果汁"], "果汁是液體，不能放進烤箱烤。"],
+  [["Knead", "the water", "揉", "水"], "水是液體，揉不成一團。"],
+  [["Squeeze", "a spoon", "擠", "湯匙"], "湯匙是金屬做的，擠不出汁。"],
+  [["Slice", "the soup", "切片", "湯"], "湯是液體，切不成片。"],
+  [["Mash", "the plate", "搗成泥", "盤子"], "盤子很硬，搗不成泥。"],
+  [["Crack", "the juice", "敲開", "果汁"], "果汁沒有殼，不用敲開。"],
+  [["Scale", "the bread", "刮魚鱗", "麵包"], "麵包沒有魚鱗。"],
+  [["Carve", "the soup", "分切", "湯"], "湯是液體，不能切。"],
+  [["Whisk", "the potatoes", "攪打", "馬鈴薯"], "生的馬鈴薯很硬，打蛋器打不動。"],
+  [["Dice", "the milk", "切丁", "牛奶"], "牛奶是液體，切不成小塊。"],
+  [["Zest", "the water", "刨皮", "水"], "水沒有皮可以刨。"],
+  [["Peel", "the milk", "剝", "牛奶"], "牛奶沒有皮可以剝。"],
+  [["Pour", "the apple", "倒", "蘋果"], "蘋果是固體，不能像水一樣倒出來。"],
+  [["Wash", "the salt", "洗", "鹽"], "鹽一碰到水就溶化了。"],
+  [["Toast", "the soup", "烤", "湯"], "湯是液體，不能放進烤麵包機。"],
+  [["Bake", "the ice", "烤", "冰塊"], "冰塊一烤就融化了。"],
+  [["Stir", "the apple", "攪拌", "蘋果"], "一整顆蘋果是固體，不能用湯匙攪拌。"],
+  [["Grate", "the water", "磨", "水"], "水是液體，不能磨。"],
+  [["Whip", "the rice", "打發", "白飯"], "白飯不會被打出泡泡。"],
+  [["Crush", "the water", "壓碎", "水"], "水是液體，壓不碎。"],
+  [["Boil", "the phone", "煮", "手機"], "手機不是食物，一煮就壞掉了。"],
+];
+// 每一句再多一個做得到的句子，讓找錯句湊滿 4 句（1 句錯時要 3 句做得到）
+const F3 = [
+  ["Chop", "the garlic", "切碎", "大蒜"],
+  ["Fry", "the chicken", "煎", "雞肉"],
+  ["Flip", "the eggs", "翻", "蛋"],
+  ["Roast", "the vegetables", "烤", "蔬菜"],
+  ["Knead", "the pizza dough", "揉", "披薩麵團"],
+  ["Squeeze", "the toothpaste", "擠", "牙膏"],
+  ["Slice", "the tomato", "切片", "番茄"],
+  ["Mash", "the avocado", "搗成泥", "酪梨"],
+  ["Crack", "the crab", "敲開", "螃蟹"],
+  ["Scale", "the carp", "刮魚鱗", "鯉魚"],
+  ["Carve", "the ham", "分切", "火腿"],
+  ["Whisk", "the milk", "攪打", "牛奶"],
+  ["Dice", "the onions", "切丁", "洋蔥"],
+  ["Zest", "the limes", "刨皮", "萊姆"],
+  ["Peel", "the potatoes", "削皮", "馬鈴薯"],
+  ["Pour", "the juice", "倒", "果汁"],
+  ["Wash", "the apples", "洗", "蘋果"],
+  ["Toast", "the bagel", "烤", "貝果"],
+  ["Bake", "the bread", "烤", "麵包"],
+  ["Stir", "the tea", "攪拌", "茶"],
+  ["Grate", "the ginger", "磨", "薑"],
+  ["Whip", "the butter", "打發", "奶油"],
+  ["Crush", "the ice", "壓碎", "冰塊"],
+  ["Boil", "the noodles", "煮", "麵條"],
+];
+const fEn = (s) => `${s[0]} ${s[1]}.`;
+// 中文分別放在動詞和名詞下面
+// the / a / an 下面不放中文，名詞的中文放在名詞正下方
+function glossHTML(s) {
+  const m = s[1].match(/^(the|a|an) (.+)$/);
+  const col = (en, zh, cls = "") => `<span><span class="ge ${cls}">${en}</span><span class="gz">${zh || "&nbsp;"}</span></span>`;
+  return `<span class="gloss">${col(s[0], s[2], "v")}${m ? col(m[1], "") + col(m[2] + ".", s[3]) : col(s[1] + ".", s[3])}</span>`;
+}
+
 function fresh() { return { days: {}, dd: {}, stars: [0, 0, 0, 0, 0, 0], times: [0, 0, 0, 0, 0, 0], rounds: 0, cur: [], seen: [], words: {}, log: [], outbox: [], voice: "", sfx: true }; }
 function load() {
   try {
@@ -883,7 +987,7 @@ function home() {
   const dds = todayDesserts();
   app.innerHTML = header() + `<div class="card">
       <div class="row" style="justify-content:space-between"><h3>六個單元</h3><span class="qcount">這一輪 ${st.cur.length} / ${UNITS.length}</span></div>
-      <p class="small">每個單元大約 1 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題、<b class="kg">看影片選動詞</b> 4 題。</p>
+      <p class="small">每個單元大約 3 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題、<b class="kg">看影片選動詞</b> 4 題、<b class="kf">找錯句</b> 16 句。</p>
       <div class="units">${UNITS.map((u, i) => {
         const inRound = st.cur.includes(i), k = timesToday(i);
         return `<button class="unit ${inRound ? "done" : ""} ${st.stars[i] >= MAX_STARS ? "gold" : ""}" data-u="${i}">
@@ -979,7 +1083,7 @@ function startUnit(u) {
     W = null;
     cards.forEach((x) => $("video", x).pause());
     const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
-    U = { u, i: 0, start: Date.now(), res: [], qs: [...round("listen", "v"), ...round("read", "o"), ...round("video", "v")] };
+    U = { u, i: 0, start: Date.now(), res: [], fres: [], qs: [...round("listen", "v"), ...round("read", "o"), ...round("video", "v"), ...shuffle(items).flatMap(findItems)] };
     unitQ();
   };
   window.scrollTo(0, 0);
@@ -1020,9 +1124,18 @@ function clipEl(n) {
   return v;
 }
 // 三種題目：listen 聽動詞選圖、read 看並聽名詞選圖、video 看影片選動詞（反方向：從畫面想起單字）
+function unitDots() {
+  const grp = (cls, name, test) => {
+    const ix = U.qs.map((x, i) => [x, i]).filter(([x]) => test(x)).map(([, i]) => i);
+    return ix.length ? `<span class="dgrp ${cls}"><em>${name}</em>${ix.map((i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("")}</span>` : "";
+  };
+  return grp("gv", "動詞", (x) => !x.retry && x.mode === "listen") + grp("go", "名詞", (x) => !x.retry && x.mode === "read")
+    + grp("gd", "影片", (x) => !x.retry && x.mode === "video") + grp("gf", "找錯句", (x) => x.mode === "find") + grp("gr", "再一次", (x) => x.retry);
+}
 function unitQ() {
   if (U.i >= U.qs.length) return unitDone();
   const q = U.qs[U.i], u = UNITS[U.u];
+  if (q.mode === "find") return findQ(q);
   const word = wordOf(q.n, q.kind), mode = q.mode, isVid = mode === "video";
   // 題目只念要找的字（影片題不念）；答完後顯示並念出完整的「動詞＋名詞」，例如 chopping onions
   const phrase = `${S[q.n].v} ${S[q.n].o}`;
@@ -1032,12 +1145,7 @@ function unitQ() {
                  read: ["第 2 部分：選名詞", "ro", `看、聽<b class="ko">名詞</b>，選出對的圖`],
                  video: ["第 3 部分：看影片選動詞", "rg", `看影片，選出對的<b class="kv">動詞</b>`] }[mode];
   const label = q.retry ? "再一次" : PART[0];
-  const grp = (cls, name, test) => {
-    const ix = U.qs.map((x, i) => [x, i]).filter(([x]) => test(x)).map(([, i]) => i);
-    return ix.length ? `<span class="dgrp ${cls}"><em>${name}</em>${ix.map((i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("")}</span>` : "";
-  };
-  const dots = grp("gv", "動詞", (x) => !x.retry && x.mode === "listen") + grp("go", "名詞", (x) => !x.retry && x.mode === "read")
-    + grp("gd", "影片", (x) => !x.retry && x.mode === "video") + grp("gr", "再一次", (x) => x.retry);
+  const dots = unitDots();
   const prompt = isVid
     ? `<video class="qvid" id="qv" src="videos/${pad(q.n)}.mp4" poster="${pic(q.n)}" muted playsinline autoplay preload="auto"></video><button class="hear small" id="hear" aria-label="再看一次">🎬<span>再看一次</span></button>`
     : `${mode === "listen" ? "" : `<p class="bigword">${word}</p>`}<button class="hear ${mode === "listen" ? "" : "small"}" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button>`;
@@ -1110,6 +1218,60 @@ function unitQ() {
     function next() { if (U !== me) return; U.i++; unitQ(); }
   });
 }
+// 第 4 部分：每個動詞 4 句，隨機 3 對 1 錯或 2 對 2 錯；同一個動詞的 4 句放在一起
+function findItems(n) {
+  const [a, b, bad, why] = F[n], [bad2, why2] = F2[n];
+  const good = shuffle([a, b, F3[n]]).map((s) => ({ s, bad: false }));
+  const wrong = shuffle([{ s: bad, bad: true, why }, { s: bad2, bad: true, why: why2 }]);
+  return shuffle(Math.random() < 0.5 ? [...good.slice(0, 2), ...wrong] : [...good, wrong[0]]).map((x) => ({ ...x, n, mode: "find" }));
+}
+// 判斷這件事做得到（○）還是做不到（✕）；先念完句子才能作答；答錯晃一下，停 1 秒再答；答對才出現「下一題」
+function findQ(q) {
+  const u = UNITS[U.u], en = fEn(q.s), me = U;
+  const k = U.qs.slice(0, U.i + 1).filter((x) => x.mode === "find" && x.n === q.n).length;
+  app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
+    <div class="row" style="justify-content:space-between"><span class="round rf">第 4 部分：找錯句</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
+    <span class="dots">${unitDots()}</span>
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><p class="ask">這件事做得到嗎？</p><span class="qcount"><span class="v">${q.s[0]}</span> 第 ${k} / 4 句</span></div>
+      <p class="muted small">每個動詞 4 句，有時一句做不到，有時兩句做不到。按句子可以再聽一次。</p>
+      <button class="opt find oxs" id="say">${glossHTML(q.s)}</button>
+      <div class="oxrow">
+        <button class="ox o" data-a="o" disabled>○<small>做得到</small></button>
+        <button class="ox x" data-a="x" disabled>✕<small>做不到</small></button>
+      </div>
+      <p class="fb" id="fb"></p>
+      <p class="why" id="why" hidden></p>
+      <div class="after"><button class="btn nextq" id="nextQ" hidden>下一題 →</button></div>
+    </div>`;
+  $("#rest").onclick = home;
+  let busy = true, done = false, tries = 0;
+  speakThen(en, () => { if (U !== me) return; busy = false; $$(".ox").forEach((x) => { x.disabled = false; }); });
+  $("#say").onclick = () => speak(en);
+  $$(".ox").forEach((btn) => btn.onclick = () => {
+    if (busy || done || U !== me) return;
+    const fb = $("#fb");
+    if ((btn.dataset.a === "x") === q.bad) {
+      done = true;
+      U.fres.push({ s: q.s, bad: q.bad, ok: tries === 0 });
+      btn.classList.add("yes");
+      $$(".ox").forEach((x) => { if (x !== btn) x.disabled = true; });
+      fb.className = "fb good"; fb.textContent = q.bad ? "對！這件事做不到。" : "對！這件事做得到。";
+      if (q.bad) { $("#why").textContent = q.why; $("#why").hidden = false; }
+      sfxRight();
+      const nb = $("#nextQ");
+      nb.textContent = U.i + 1 >= U.qs.length ? "完成 ✓" : "下一題 →";
+      nb.hidden = false;
+      nb.onclick = () => { if (U !== me) return; U.i++; unitQ(); };
+    } else {
+      tries++; busy = true;
+      btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+      fb.className = "fb try"; fb.textContent = q.bad ? "再想一想：這件事真的做得到嗎？" : "再想一想：這件事真的做不到嗎？";
+      setTimeout(() => { busy = false; }, 1000);
+    }
+  });
+  window.scrollTo(0, 0);
+}
 function record(q, ok, ms) {
   const k = keyOf(q.n, q.kind);
   const h = st.words[k] || (st.words[k] = []);
@@ -1124,6 +1286,8 @@ function unitDone() {
   const ok = me.res.filter((r) => r.ok).length, total = me.res.length;
   const label = (r) => `${wordOf(r.n, r.kind)}（${zhOfW(r.n, r.kind)}）`;
   const wrong = me.res.filter((r) => !r.ok).map(label), slow = me.res.filter((r) => r.ok && r.ms > SLOW_MS).map(label);
+  const fres = me.fres || [], fok = fres.filter((r) => r.ok).length, ftot = fres.length;
+  const fwrong = fres.filter((r) => !r.ok).map((r) => `${fEn(r.s)}（${r.bad ? "做不到" : "做得到"}）`);
   (st.days[t] || (st.days[t] = [])).push(me.u);
   st.times[me.u]++;
   const newStar = st.stars[me.u] < MAX_STARS;
@@ -1140,10 +1304,10 @@ function unitDone() {
     (st.dd[t] || (st.dd[t] = [])).push(dd);
     if (!st.seen.includes(dd)) st.seen.push(dd);
   }
-  st.log.push({ kind: "unit", date: t, unit: me.u + 1, secs, ok, total, wrong, slow });
+  st.log.push({ kind: "unit", date: t, unit: me.u + 1, secs, ok, total, wrong, slow, fok, ftot, fwrong });
   if (st.log.length > 400) st.log.splice(0, st.log.length - 400);
   save();
-  sendUnit(me.u, secs, ok, total, wrong, slow, newStar, roundNow);
+  sendUnit(me.u, secs, ok, total, wrong, slow, newStar, roundNow, fok, ftot, fwrong);
   U = null;
   const [cheerEn, cheerZh] = PRAISE[Math.floor(Math.random() * PRAISE.length)];
   const nextU = roundNow ? -1 : UNITS.findIndex((_, i) => !st.cur.includes(i));
@@ -1151,6 +1315,7 @@ function unitDone() {
       <p class="cheer">${cheerEn}</p><p class="muted">${cheerZh}</p>
       <p class="dname">單元 ${me.u + 1}「${UNITS[me.u].name}」完成！</p>
       <p class="starline">${ok === total ? `${total} 題全部一次就答對！` : `一次就答對 ${ok} 題，其他的最後也練好了！`}</p>
+      ${ftot ? `<p class="starline">找錯句：${fok === ftot ? `${ftot} 句全部一次就判斷對！` : `一次就判斷對 ${fok} / ${ftot} 句`}</p>` : ""}
       <p class="ustarbig">${newStar ? (st.stars[me.u] >= MAX_STARS ? `🏅 集滿 ${MAX_STARS} 顆星星了！` : `★ 多一顆星星！這個單元 ${st.stars[me.u]} / ${MAX_STARS}`) : `🏅 這個單元已經集滿 ${MAX_STARS} 顆星星`}</p>
       <p class="muted small">按句子可以再聽一次：</p>
       <div class="slist">${UNITS[me.u].items.map((n) => `<button class="srow2" data-n="${n}"><img src="${pic(n)}" alt=""><span><span class="sen">${enHTML(n)}</span><br><span class="szh">${zhHTML(n)}</span></span></button>`).join("")}</div>
@@ -1207,12 +1372,13 @@ function book() {
 }
 
 /* ---------- 寄信通知：每完成一個單元就寄 ---------- */
-function sendUnit(u, secs, ok, total, wrong, slow, newStar, roundNow) {
+function sendUnit(u, secs, ok, total, wrong, slow, newStar, roundNow, fok = 0, ftot = 0, fwrong = []) {
   queueReport({
     kind: "unit", date: today(), unit: u + 1, unitName: UNITS[u].name,
     minutes: Math.round(secs / 6) / 10, ok, total,
     wrong: wrong.join("、"), slow: slow.join("、"),
-    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖、第 3 部分看影片選動詞",
+    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖、第 3 部分看影片選動詞、第 4 部分找錯句",
+    findOk: fok, findTotal: ftot, findWrong: fwrong.join("、"),
     doneToday: doneUnits().length, stars: st.stars[u], maxStars: MAX_STARS, newStar, times: st.times[u],
     roundDone: roundNow ? UNITS.length : st.cur.length, roundNow, rounds: st.rounds,
   });
@@ -1270,7 +1436,7 @@ function parent(confirmReset = false) {
   }).sort((a, b) => a.s.rank - b.s.rank);
   const wrows = words.map((w) => `<tr><td style="font-family:var(--f-en)">${wordOf(w.n, w.kind)}</td><td>${zhOfW(w.n, w.kind)}</td><td>${w.kind === "v" ? "動詞" : "名詞"}</td><td>${w.s.text}</td><td>${w.rate}</td><td>${w.avg}</td></tr>`).join("");
   const rows = st.log.filter((e) => e.kind === "unit").slice().reverse().map((e) =>
-    `<tr><td>${e.date}</td><td>單元 ${e.unit} ${UNITS[e.unit - 1].name}</td><td>${e.secs} 秒</td><td>${e.ok} / ${e.total}</td><td>${[e.wrong.length ? "答錯：" + e.wrong.join("、") : "", e.slow.length ? "較慢：" + e.slow.join("、") : ""].filter(Boolean).join("；") || "—"}</td></tr>`).join("");
+    `<tr><td>${e.date}</td><td>單元 ${e.unit} ${UNITS[e.unit - 1].name}</td><td>${e.secs} 秒</td><td>${e.ok} / ${e.total}</td><td>${[e.wrong.length ? "答錯：" + e.wrong.join("、") : "", e.slow.length ? "較慢：" + e.slow.join("、") : "", e.ftot ? `找錯句 ${e.fok} / ${e.ftot}` + (e.fwrong && e.fwrong.length ? "，判斷錯：" + e.fwrong.join("、") : "") : ""].filter(Boolean).join("；") || "—"}</td></tr>`).join("");
   app.innerHTML = `<div class="top"><div class="brand"><h1>家長區</h1></div><button class="chip" id="back">回首頁</button></div>
     <div class="card"><h3>單字狀態</h3>
       <p class="muted small">24 個動詞＋${ALL_WORDS.length - 24} 個名詞（lemon 和 lemons 算同一個），都看最近 5 次作答。「已經很熟」＝最近 3 次都在 3 秒內答對；「要加強」＝最近 5 次答對不到六成。平均時間只算答對的題目，從選項可以按的那一刻開始算。</p>
