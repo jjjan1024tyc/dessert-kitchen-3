@@ -420,6 +420,10 @@ label.row { cursor: pointer; }
 .pic.no { opacity: .35; }
 .pic.shake { animation: shake .35s; }
 .meaning2 { text-align: center; min-height: 34px; font-size: 22px; }
+.after { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; min-height: 56px; margin-top: 6px; }
+.after .meaning2 { margin: 0; }
+.nextq { min-height: 52px; padding: 0 28px; font-size: 20px; }
+.nextq[hidden] { display: none; }
 .meaning2 .en { font-family: var(--f-en); font-weight: 500; }
 .meaning2 b { color: var(--accent); font-weight: 700; }
 .slist { display: grid; gap: 8px; width: 100%; }
@@ -1023,7 +1027,7 @@ function unitQ() {
       <p class="ask" style="text-align:center">${PART[2]}</p>
       <div class="${isVid ? "vq" : ""}"><div class="qprompt">${prompt}</div>
       ${answers}</div>
-      <p class="meaning2" id="mean">&nbsp;</p>
+      <div class="after"><p class="meaning2" id="mean">&nbsp;</p><button class="btn nextq" id="nextQ" hidden>下一題 →</button></div>
     </div>`;
   $("#rest").onclick = home;
   const me = U;
@@ -1062,14 +1066,21 @@ function unitQ() {
       let v = isVid ? $("#qv") : $("video", btn);
       if (!v) { v = clipEl(q.n); $("img", btn).replaceWith(v); }
       let wait = 2;
-      const both = () => { if (--wait === 0) setTimeout(next, 350); };
+      const both = () => { if (--wait === 0) showNext(); };
       playClips([v], both);
       speakThen(phrase, both);
     } else {
       btn.classList.add("no", "shake");
       $(`.ans[data-m="${q.n}"]`).classList.add("glow");
       if (!q.retry) U.qs.push({ ...q, retry: true });
-      speakThen(phrase, () => setTimeout(next, 1100));
+      speakThen(phrase, showNext);
+    }
+    function showNext() {
+      if (U !== me) return;
+      const nb = $("#nextQ");
+      nb.textContent = U.i + 1 >= U.qs.length ? "完成 ✓" : "下一題 →";
+      nb.hidden = false;
+      nb.onclick = next;
     }
     function next() { if (U !== me) return; U.i++; unitQ(); }
   });
