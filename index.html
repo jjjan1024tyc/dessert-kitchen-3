@@ -108,6 +108,19 @@ p { margin: 0; }
 .dgrp.gv em { color: var(--verb); } .dgrp.gv i.done { background: var(--verb); border-color: var(--verb); } .dgrp.gv i.now { border-color: var(--verb); background: var(--verb-bg); }
 .dgrp.go em { color: var(--accent); } .dgrp.go i.done { background: var(--accent); border-color: var(--accent); }
 .dgrp.gr em { color: var(--gold); }
+.dgrp.gd em { color: var(--hint); } .dgrp.gd i.done { background: var(--hint); border-color: var(--hint); }
+.kg { color: var(--hint); } .round.rg { color: var(--hint); }
+.qvid { display: block; width: min(100%, 560px); aspect-ratio: 480 / 279; object-fit: cover; border-radius: 14px; background: #000; margin: 0 auto; }
+.wopts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wopt { display: flex; gap: 6px; }
+.wpick { flex: 1; min-height: 58px; font-family: var(--f-en); font-size: 22px; font-weight: 600; border-radius: 14px; border: 3px solid var(--line); background: var(--surface); color: var(--ink); position: relative; }
+.wpick[disabled] { cursor: default; }
+.wpick.yes, .wpick.glow { border-color: var(--ok); background: var(--ok-bg); }
+.wpick.no { opacity: .35; }
+.wpick.shake { animation: shake .35s; }
+.wsay { flex: none; width: 52px; border-radius: 14px; border: 0; background: var(--surface-2); font-size: 20px; }
+@media (max-width: 560px) { .wopts { grid-template-columns: 1fr; } .wpick { min-height: 50px; font-size: 20px; } }
+.wopt, .wpick { min-width: 0; }
 .kv { color: var(--verb); } .ko { color: var(--accent); }
 .round.rv { color: var(--verb); } .round.ro { color: var(--accent); }
 .vgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
@@ -433,10 +446,13 @@ label.row { cursor: pointer; }
   .warm .bcol { gap: 8px; }
   .vcard video { aspect-ratio: auto; height: clamp(110px, calc((100vh - 470px) / 2), 240px); }
   .pics { grid-template-columns: repeat(4, 1fr); }
+  .vq { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; align-items: center; }
+  .vq .wopts { grid-template-columns: 1fr; }
+  .qvid { width: min(100%, 600px, calc((100vh - 360px) * 1.72)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake { animation: none; }
+  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake, .wpick.shake { animation: none; }
 }
 </style>
 </head>
@@ -839,7 +855,7 @@ function home() {
   const done = doneUnits(), all = done.length >= UNITS.length, dd = st.dd[today()];
   app.innerHTML = header() + `<div class="card">
       <div class="row" style="justify-content:space-between"><h3>今天的六個單元</h3><span class="qcount">${done.length} / ${UNITS.length}</span></div>
-      <p class="small">每個單元不到 1 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題。</p>
+      <p class="small">每個單元大約 1 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題、<b class="kg">看影片選動詞</b> 4 題。</p>
       <div class="units">${UNITS.map((u, i) => {
         const ok = done.includes(i);
         return `<button class="unit ${ok ? "done" : ""}" data-u="${i}">
@@ -934,7 +950,7 @@ function startUnit(u) {
     W = null;
     cards.forEach((x) => $("video", x).pause());
     const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
-    U = { u, i: 0, start: Date.now(), res: [], qs: [...round("listen", "v"), ...round("read", "o")] };
+    U = { u, i: 0, start: Date.now(), res: [], qs: [...round("listen", "v"), ...round("read", "o"), ...round("video", "v")] };
     unitQ();
   };
   window.scrollTo(0, 0);
@@ -957,55 +973,75 @@ function makeOpts(q) {
   }
   return shuffle([q.n, ...picked]);
 }
+// 三種題目：listen 聽動詞選圖、read 看並聽名詞選圖、video 看影片選動詞（反方向：從畫面想起單字）
 function unitQ() {
   if (U.i >= U.qs.length) return unitDone();
   const q = U.qs[U.i], u = UNITS[U.u];
-  const word = wordOf(q.n, q.kind), listen = q.mode === "listen";
-  // 題目只念要找的字；答完後顯示並念出完整的「動詞＋名詞」，例如 chopping onions
+  const word = wordOf(q.n, q.kind), mode = q.mode, isVid = mode === "video";
+  // 題目只念要找的字（影片題不念）；答完後顯示並念出完整的「動詞＋名詞」，例如 chopping onions
   const phrase = `${S[q.n].v} ${S[q.n].o}`;
   const b = (t, on) => on ? `<b>${t}</b>` : t;
   const meanHTML = `<span class="en">${b(S[q.n].v, q.kind === "v")} ${b(S[q.n].o, q.kind === "o")}</span> ＝ ${(() => { const zh = S[q.n].zh.replace(/^我正在|。$/g, ""), t = q.kind === "v" ? S[q.n].zv : nounZh(q.n); return zh.replace(t, `<b>${t}</b>`); })()}`;
-  const opts = makeOpts(q);
-  const isV = q.kind === "v";
-  const label = q.retry ? "再一次" : isV ? "第 1 部分：選動詞" : "第 2 部分：選名詞";
+  const PART = { listen: ["第 1 部分：選動詞", "rv", `聽<b class="kv">動詞</b>，選出對的圖`],
+                 read: ["第 2 部分：選名詞", "ro", `看、聽<b class="ko">名詞</b>，選出對的圖`],
+                 video: ["第 3 部分：看影片選動詞", "rg", `看影片，選出對的<b class="kv">動詞</b>`] }[mode];
+  const label = q.retry ? "再一次" : PART[0];
   const grp = (cls, name, test) => {
     const ix = U.qs.map((x, i) => [x, i]).filter(([x]) => test(x)).map(([, i]) => i);
     return ix.length ? `<span class="dgrp ${cls}"><em>${name}</em>${ix.map((i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("")}</span>` : "";
   };
-  const dots = grp("gv", "動詞", (x) => !x.retry && x.kind === "v") + grp("go", "名詞", (x) => !x.retry && x.kind === "o") + grp("gr", "再一次", (x) => x.retry);
+  const dots = grp("gv", "動詞", (x) => !x.retry && x.mode === "listen") + grp("go", "名詞", (x) => !x.retry && x.mode === "read")
+    + grp("gd", "影片", (x) => !x.retry && x.mode === "video") + grp("gr", "再一次", (x) => x.retry);
+  const prompt = isVid
+    ? `<video class="qvid" id="qv" src="videos/${pad(q.n)}.mp4" poster="${pic(q.n)}" muted playsinline autoplay preload="auto"></video><button class="hear small" id="hear" aria-label="再看一次">🎬<span>再看一次</span></button>`
+    : `${mode === "listen" ? "" : `<p class="bigword">${word}</p>`}<button class="hear ${mode === "listen" ? "" : "small"}" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button>`;
+  const answers = isVid
+    ? `<div class="wopts">${shuffle(u.items).map((m) => `<div class="wopt"><button class="ans wpick" data-m="${m}" disabled>${S[m].v}</button><button class="wsay" data-m="${m}" aria-label="聽 ${S[m].v}">🔊</button></div>`).join("")}</div>`
+    : `<div class="pics">${makeOpts(q).map((m) => `<button class="ans pic" data-m="${m}" disabled><img src="${pic(m)}" alt=""></button>`).join("")}</div>`;
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
-    <div class="row" style="justify-content:space-between"><span class="round ${isV ? "rv" : "ro"}">${label}</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
+    <div class="row" style="justify-content:space-between"><span class="round ${PART[1]}">${label}</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
     <span class="dots">${dots}</span>
     <div class="card">
-      <p class="ask" style="text-align:center">${isV ? `聽<b class="kv">動詞</b>，選出對的圖` : `看、聽<b class="ko">名詞</b>，選出對的圖`}</p>
-      <div class="qprompt">${listen ? "" : `<p class="bigword">${word}</p>`}<button class="hear ${listen ? "" : "small"}" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button></div>
-      <div class="pics">${opts.map((m) => `<button class="pic" data-m="${m}" disabled><img src="${pic(m)}" alt=""></button>`).join("")}</div>
+      <p class="ask" style="text-align:center">${PART[2]}</p>
+      <div class="${isVid ? "vq" : ""}"><div class="qprompt">${prompt}</div>
+      ${answers}</div>
       <p class="meaning2" id="mean">&nbsp;</p>
     </div>`;
   $("#rest").onclick = home;
   const me = U;
   let t0 = 0, answered = false;
-  const open = () => { if (U !== me || answered) return; $$(".pic").forEach((b) => { b.disabled = false; }); t0 = performance.now(); };
-  // 先念完要找的字才能作答
-  const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => { h.classList.remove("say"); open(); }); };
-  hear();
-  $("#hear").onclick = () => { if (!answered) hear(); };
-  $$(".pic").forEach((b) => b.onclick = () => {
-    if (answered || b.disabled) return;
+  const open = () => { if (U !== me || answered || t0) return; $$(".ans").forEach((x) => { x.disabled = false; }); t0 = performance.now(); };
+  if (isVid) {
+    // 影片播完一次才能作答；影片沒播成功時，3.5 秒後也會開放
+    const v = $("#qv");
+    v.onended = open;
+    setTimeout(open, 3500);
+    try { v.play().catch(() => {}); } catch (e) {}
+    $("#hear").onclick = () => { try { v.currentTime = 0; v.play().catch(() => {}); } catch (e) {} };
+    // 🔊 只是先聽發音，不算作答
+    $$(".wsay").forEach((x) => x.onclick = () => { if (!answered) speak(S[+x.dataset.m].v); });
+  } else {
+    // 先念完要找的字才能作答
+    const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => { h.classList.remove("say"); open(); }); };
+    hear();
+    $("#hear").onclick = () => { if (!answered) hear(); };
+  }
+  $$(".ans").forEach((btn) => btn.onclick = () => {
+    if (answered || btn.disabled) return;
     answered = true;
     const ms = Math.round(performance.now() - t0);
-    const m = +b.dataset.m;
+    const m = +btn.dataset.m;
     const ok = q.kind === "v" ? m === q.n : nounGroup(m) === nounGroup(q.n);
-    $$(".pic").forEach((x) => { x.disabled = true; });
+    $$(".ans").forEach((x) => { x.disabled = true; });
     $("#mean").innerHTML = meanHTML;
     if (!q.retry) record(q, ok, ms);
     if (ok) {
-      b.classList.add("yes");
+      btn.classList.add("yes");
       sfxRight();
       speakThen(phrase, () => setTimeout(next, 350));
     } else {
-      b.classList.add("no", "shake");
-      $(`.pic[data-m="${q.n}"]`).classList.add("glow");
+      btn.classList.add("no", "shake");
+      $(`.ans[data-m="${q.n}"]`).classList.add("glow");
       if (!q.retry) U.qs.push({ ...q, retry: true });
       speakThen(phrase, () => setTimeout(next, 1100));
     }
@@ -1109,7 +1145,7 @@ function sendUnit(u, secs, ok, total, wrong, slow) {
     kind: "unit", date: today(), unit: u + 1, unitName: UNITS[u].name,
     minutes: Math.round(secs / 6) / 10, ok, total,
     wrong: wrong.join("、"), slow: slow.join("、"),
-    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖",
+    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖、第 3 部分看影片選動詞",
     doneToday: doneUnits().length, totalDays: totalDays(),
   });
 }
