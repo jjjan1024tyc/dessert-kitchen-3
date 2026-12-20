@@ -409,7 +409,7 @@ label.row { cursor: pointer; }
 .bigword { font-family: var(--f-en); font-size: clamp(40px, 10vw, 60px); font-weight: 700; text-align: center; line-height: 1.1; }
 .pics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pic { position: relative; padding: 0; border: 4px solid transparent; border-radius: 14px; overflow: hidden; background: var(--surface-2); aspect-ratio: 480 / 279; }
-.pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic img, .pic video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pic[disabled] { cursor: default; }
 .pic.yes, .pic.glow { border-color: var(--ok); }
 .pic.glow { box-shadow: 0 0 0 4px var(--ok-bg); }
@@ -973,6 +973,23 @@ function makeOpts(q) {
   }
   return shuffle([q.n, ...picked]);
 }
+function playClips(vs, cb) {
+  let left = vs.length, done = false;
+  const fin = () => { if (!done) { done = true; cb && cb(); } };
+  const one = () => { if (--left <= 0) fin(); };
+  setTimeout(fin, 3500);
+  if (!left) return fin();
+  vs.forEach((v) => {
+    v.onended = one;
+    try { v.currentTime = 0; const pr = v.play(); if (pr && pr.catch) pr.catch(one); } catch (e) { one(); }
+  });
+}
+function clipEl(n) {
+  const v = document.createElement("video");
+  v.src = `videos/${pad(n)}.mp4`; v.poster = pic(n);
+  v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto";
+  return v;
+}
 // 三種題目：listen 聽動詞選圖、read 看並聽名詞選圖、video 看影片選動詞（反方向：從畫面想起單字）
 function unitQ() {
   if (U.i >= U.qs.length) return unitDone();
@@ -997,7 +1014,8 @@ function unitQ() {
     : `${mode === "listen" ? "" : `<p class="bigword">${word}</p>`}<button class="hear ${mode === "listen" ? "" : "small"}" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button>`;
   const answers = isVid
     ? `<div class="wopts">${shuffle(u.items).map((m) => `<div class="wopt"><button class="ans wpick" data-m="${m}" disabled>${S[m].v}</button><button class="wsay" data-m="${m}" aria-label="聽 ${S[m].v}">🔊</button></div>`).join("")}</div>`
-    : `<div class="pics">${makeOpts(q).map((m) => `<button class="ans pic" data-m="${m}" disabled><img src="${pic(m)}" alt=""></button>`).join("")}</div>`;
+    : `<div class="pics">${makeOpts(q).map((m) => `<button class="ans pic" data-m="${m}" disabled>${mode === "listen"
+        ? `<video src="videos/${pad(m)}.mp4" poster="${pic(m)}" muted playsinline preload="auto"></video>` : `<img src="${pic(m)}" alt="">`}</button>`).join("")}</div>`;
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
     <div class="row" style="justify-content:space-between"><span class="round ${PART[1]}">${label}</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
     <span class="dots">${dots}</span>
@@ -1021,8 +1039,11 @@ function unitQ() {
     // 🔊 只是先聽發音，不算作答
     $$(".wsay").forEach((x) => x.onclick = () => { if (!answered) speak(S[+x.dataset.m].v); });
   } else {
-    // 先念完要找的字才能作答
-    const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => { h.classList.remove("say"); open(); }); };
+    // 先念完要找的字才能作答；第 1 部分念完後，4 支影片同步播一次再停住
+    const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => {
+      h.classList.remove("say");
+      if (mode === "listen") playClips($$(".pic video"), open); else open();
+    }); };
     hear();
     $("#hear").onclick = () => { if (!answered) hear(); };
   }
@@ -1038,7 +1059,12 @@ function unitQ() {
     if (ok) {
       btn.classList.add("yes");
       sfxRight();
-      speakThen(phrase, () => setTimeout(next, 350));
+      let v = isVid ? $("#qv") : $("video", btn);
+      if (!v) { v = clipEl(q.n); $("img", btn).replaceWith(v); }
+      let wait = 2;
+      const both = () => { if (--wait === 0) setTimeout(next, 350); };
+      playClips([v], both);
+      speakThen(phrase, both);
     } else {
       btn.classList.add("no", "shake");
       $(`.ans[data-m="${q.n}"]`).classList.add("glow");
