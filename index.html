@@ -443,7 +443,7 @@ label.row { cursor: pointer; }
   .bcol em { font-size: 16px; }
 }
 @media (min-width: 700px) and (orientation: portrait) {
-  .vcard video { aspect-ratio: auto; height: clamp(140px, calc((100vh - 720px) / 2), 230px); }
+  .vcard video { aspect-ratio: auto; height: clamp(140px, calc((100vh - 770px) / 2), 230px); }
 }
 @media (min-width: 900px) and (orientation: landscape) {
   .wrap { max-width: 1120px; padding-block: 8px 16px; }
@@ -457,6 +457,15 @@ label.row { cursor: pointer; }
   .vq .wopts { grid-template-columns: 1fr; }
   .qvid { width: min(100%, 600px, calc((100vh - 360px) * 1.72)); }
 }
+/* 配對：上面多了部分名稱和進度圓點，影片和字卡縮小一點，整頁不用捲動 */
+@media (min-width: 700px) and (orientation: portrait) {
+  .mq .vcard video { height: clamp(110px, calc((100vh - 920px) / 2), 230px); }
+  .mq .wchip { min-height: 46px; }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .mq .vcard video { height: clamp(100px, calc((100vh - 560px) / 2), 240px); }
+  .mq .wchip { min-height: 46px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake, .wpick.shake { animation: none; }
@@ -464,6 +473,8 @@ label.row { cursor: pointer; }
 /* 第 4 部分：找錯句 */
 .dgrp.gf em { color: var(--ok); } .dgrp.gf i.done { background: var(--ok); border-color: var(--ok); }
 .round.rf, .kf { color: var(--ok); }
+.dgrp.gm em { color: var(--ink); } .dgrp.gm i.done { background: var(--ink); border-color: var(--ink); }
+.round.rm, .km { color: var(--ink); }
 .opt.find.oxs { width: 100%; }
 .oxs .gloss { justify-content: center; }
 @media (min-width: 700px) {
@@ -987,7 +998,7 @@ function home() {
   const dds = todayDesserts();
   app.innerHTML = header() + `<div class="card">
       <div class="row" style="justify-content:space-between"><h3>六個單元</h3><span class="qcount">這一輪 ${st.cur.length} / ${UNITS.length}</span></div>
-      <p class="small">每個單元大約 3 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題、<b class="kg">看影片選動詞</b> 4 題、<b class="kf">找錯句</b> 16 句。</p>
+      <p class="small">每個單元大約 3 分鐘：先看看 4 句，再<b class="kv">選動詞</b> 4 題、<b class="ko">選名詞</b> 4 題、<b class="kg">看影片選動詞</b> 4 題、<b class="km">配對</b> 4 句、<b class="kf">找錯句</b> 16 句。</p>
       <div class="units">${UNITS.map((u, i) => {
         const inRound = st.cur.includes(i), k = timesToday(i);
         return `<button class="unit ${inRound ? "done" : ""} ${st.stars[i] >= MAX_STARS ? "gold" : ""}" data-u="${i}">
@@ -1009,36 +1020,40 @@ function home() {
 /* ---------- 單元：先看 4 句 → 選動詞 4 題 → 選名詞 4 題 → 答錯的最後再一次 ---------- */
 let U = null;
 function stopUnit() { U = null; W = null; try { speechSynthesis.cancel(); } catch (e) {} }
-// 開始前的暖身：左邊 4 個動詞、右邊 4 個名詞；依序（左上→右上→左下→右下）播影片、念句子，
-// 孩子選出聽到的動詞和名詞，選對的字填進句子。4 句都填好才能按「開始」
+// 填字板：左邊 4 個動詞、右邊 4 個名詞；依序（左上→右上→左下→右下）播影片、念句子，
+// 孩子選出聽到的動詞和名詞，選對的字填進句子。用在兩個地方：
+//   開始前的暖身（I am chopping onions.，不記錄）
+//   第 4 部分「配對」（原型動詞：Chop the onions.，記錄每個空格第一次有沒有選對）
 let W = null;
-function startUnit(u) {
-  stopUnit();
+function matchBoard(u, base, head, onDone) {
   const items = UNITS[u].items;
   const verbs = shuffle(items), nouns = shuffle(items);
-  const art = (n) => S[n].o.slice(0, S[n].o.length - nounOf(n).length); // squeezing a lemon 的「a 」先印在句子裡
+  const chipV = (n) => base ? F[n][0][0].toLowerCase() : S[n].v;
+  const fillV = (n) => base ? F[n][0][0] : S[n].v;
+  const full = (n) => base ? F[n][0][1] : S[n].o;
+  const art = (n) => full(n).slice(0, full(n).length - nounOf(n).length); // a lemon / the onions 的冠詞先印在句子裡
+  const say = (n) => base ? fEn(F[n][0]) : enOf(n);
+  const zh = (n) => base ? zhHTML(n).replace(/^我正在|。$/g, "") : zhHTML(n);
   const blank = (k) => `<span class="blank" data-k="${k}">&nbsp;</span>`;
-  app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${u + 1}　${UNITS[u].name}</h1></div><button class="chip" id="rest">回首頁</button></div>
-    <div class="card">
-      <h3>先看看這 4 句</h3>
-      <div class="warm"><div class="bank">
-        <div class="bcol"><em class="kv">動詞</em>${verbs.map((n) => `<button class="wchip wv" data-k="v" data-n="${n}">${S[n].v}</button>`).join("")}</div>
+  app.innerHTML = `${head}
+      <div class="warm${base ? " mq" : ""}"><div class="bank">
+        <div class="bcol"><em class="kv">${base ? "原型動詞" : "動詞"}</em>${verbs.map((n) => `<button class="wchip wv" data-k="v" data-n="${n}">${chipV(n)}</button>`).join("")}</div>
         <div class="bcol"><em class="ko">名詞</em>${nouns.map((n) => `<button class="wchip wo" data-k="o" data-n="${n}">${nounOf(n)}</button>`).join("")}</div>
       </div>
       <div class="vgrid">${items.map((n, i) => `<button class="vcard" data-i="${i}">
         <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="auto"></video>
-        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${zhHTML(n)}</span></button>`).join("")}</div></div>
+        <span class="sen">${base ? "" : "I am "}${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${zh(n)}</span></button>`).join("")}</div></div>
       <p class="fb" id="wfb"></p>
-      <button class="btn big" id="go" style="width:100%" disabled>開始</button>
+      <button class="btn big" id="go" style="width:100%" disabled>${base ? (U && U.i + 1 >= U.qs.length ? "完成 ✓" : "下一題 →") : "開始"}</button>
     </div>`;
   $("#rest").onclick = home;
-  const me = W = { c: 0, got: {}, miss: {} };
+  const me = W = { c: 0, got: {}, miss: {}, res: [] };
   const cards = $$(".vcard");
   const play = (i) => {
     cards.forEach((x, j) => { x.classList.toggle("on", j === i); if (j !== i) $("video", x).pause(); });
     const v = $("video", cards[i]);
     try { v.currentTime = 0; v.play().catch(() => {}); } catch (e) {}
-    speak(enOf(items[i]));
+    speak(say(items[i]));
   };
   const turn = () => {
     if (W !== me) return;
@@ -1047,7 +1062,7 @@ function startUnit(u) {
       cards.forEach((x) => { x.classList.remove("on"); $("video", x).pause(); });
       $("#go").disabled = false;
       $("#wfb").className = "fb good";
-      $("#wfb").textContent = "4 句都完成了！按「開始」。";
+      $("#wfb").textContent = base ? "4 句都配對好了！" : "4 句都完成了！按「開始」。";
       sfxFanfare(false);
       return;
     }
@@ -1063,14 +1078,15 @@ function startUnit(u) {
       chip.disabled = true;
       chip.classList.add("used");
       const bl = $(`.blank[data-k="${k}"]`, cards[me.c]);
-      bl.textContent = k === "v" ? S[n].v : nounOf(n);
+      bl.textContent = k === "v" ? fillV(n) : nounOf(n);
       bl.classList.add("filled");
       if (k === "v") bl.classList.add("v");
       sfxRight();
       me.got[k] = true;
+      me.res.push({ n, k, ok: !me.miss[k] });
       if (me.got.v && me.got.o) {
         const c = me.c;
-        speakThen(enOf(n), () => setTimeout(() => { if (W !== me || me.c !== c) return; me.c++; turn(); }, 500));
+        speakThen(say(n), () => setTimeout(() => { if (W !== me || me.c !== c) return; me.c++; turn(); }, 500));
       }
     } else {
       // 選錯：輕輕搖一下再選；同一個空格錯 2 次，正確的字卡亮起來
@@ -1080,14 +1096,41 @@ function startUnit(u) {
     }
   });
   $("#go").onclick = () => {
+    if (W !== me) return;
     W = null;
     cards.forEach((x) => $("video", x).pause());
-    const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
-    U = { u, i: 0, start: Date.now(), res: [], fres: [], qs: [...round("listen", "v"), ...round("read", "o"), ...round("video", "v"), ...shuffle(items).flatMap(findItems)] };
-    unitQ();
+    onDone(me.res);
   };
   window.scrollTo(0, 0);
   turn();
+}
+function startUnit(u) {
+  stopUnit();
+  const head = `<div class="top"><div class="brand"><h1>單元 ${u + 1}　${UNITS[u].name}</h1></div><button class="chip" id="rest">回首頁</button></div>
+    <div class="card">
+      <h3>先看看這 4 句</h3>`;
+  matchBoard(u, false, head, () => {
+    const items = UNITS[u].items;
+    const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
+    U = { u, i: 0, start: Date.now(), res: [], mres: [], fres: [],
+      qs: [...round("listen", "v"), ...round("read", "o"), ...round("video", "v"), { mode: "match" }, ...shuffle(items).flatMap(findItems)] };
+    unitQ();
+  });
+}
+// 第 4 部分「配對」：把暖身的填字板再做一次，這次選原型動詞（chop）和名詞，句子是 Chop the onions.
+function matchQ() {
+  const me = U, u = UNITS[U.u];
+  const head = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
+    <div class="row" style="justify-content:space-between"><span class="round rm">第 4 部分：配對</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
+    <span class="dots">${unitDots()}</span>
+    <div class="card">
+      <p class="ask" style="text-align:center">看影片、聽句子，選出<b class="kv">原型動詞</b>和<b class="ko">名詞</b></p>`;
+  matchBoard(U.u, true, head, (res) => {
+    if (U !== me) return;
+    U.mres = res;
+    U.i++;
+    unitQ();
+  });
 }
 // 4 個選項：對的 1 張＋3 張干擾圖；考動詞時優先放容易搞混的動詞，考名詞時名詞不重複
 function makeOpts(q) {
@@ -1130,12 +1173,13 @@ function unitDots() {
     return ix.length ? `<span class="dgrp ${cls}"><em>${name}</em>${ix.map((i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("")}</span>` : "";
   };
   return grp("gv", "動詞", (x) => !x.retry && x.mode === "listen") + grp("go", "名詞", (x) => !x.retry && x.mode === "read")
-    + grp("gd", "影片", (x) => !x.retry && x.mode === "video") + grp("gf", "找錯句", (x) => x.mode === "find") + grp("gr", "再一次", (x) => x.retry);
+    + grp("gd", "影片", (x) => !x.retry && x.mode === "video") + grp("gm", "配對", (x) => x.mode === "match") + grp("gf", "找錯句", (x) => x.mode === "find") + grp("gr", "再一次", (x) => x.retry);
 }
 function unitQ() {
   if (U.i >= U.qs.length) return unitDone();
   const q = U.qs[U.i], u = UNITS[U.u];
   if (q.mode === "find") return findQ(q);
+  if (q.mode === "match") return matchQ();
   const word = wordOf(q.n, q.kind), mode = q.mode, isVid = mode === "video";
   // 題目只念要找的字（影片題不念）；答完後顯示並念出完整的「動詞＋名詞」，例如 chopping onions
   const phrase = `${S[q.n].v} ${S[q.n].o}`;
@@ -1230,7 +1274,7 @@ function findQ(q) {
   const u = UNITS[U.u], en = fEn(q.s), me = U;
   const k = U.qs.slice(0, U.i + 1).filter((x) => x.mode === "find" && x.n === q.n).length;
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${U.u + 1}　${u.name}</h1></div><button class="chip" id="rest">休息一下</button></div>
-    <div class="row" style="justify-content:space-between"><span class="round rf">第 4 部分：找錯句</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
+    <div class="row" style="justify-content:space-between"><span class="round rf">第 5 部分：找錯句</span><span class="qcount">還剩 ${U.qs.length - U.i} 題</span></div>
     <span class="dots">${unitDots()}</span>
     <div class="card">
       <div class="row" style="justify-content:space-between"><p class="ask">這件事做得到嗎？</p><span class="qcount"><span class="v">${q.s[0]}</span> 第 ${k} / 4 句</span></div>
@@ -1287,6 +1331,8 @@ function unitDone() {
   const label = (r) => `${wordOf(r.n, r.kind)}（${zhOfW(r.n, r.kind)}）`;
   const wrong = me.res.filter((r) => !r.ok).map(label), slow = me.res.filter((r) => r.ok && r.ms > SLOW_MS).map(label);
   const fres = me.fres || [], fok = fres.filter((r) => r.ok).length, ftot = fres.length;
+  const mres = me.mres || [], mok = mres.filter((r) => r.ok).length, mtot = mres.length;
+  const mwrong = mres.filter((r) => !r.ok).map((r) => r.k === "v" ? `${F[r.n][0][0].toLowerCase()}（${S[r.n].zv}）` : `${nounOf(r.n)}（${nounZh(r.n)}）`);
   const fwrong = fres.filter((r) => !r.ok).map((r) => `${fEn(r.s)}（${r.bad ? "做不到" : "做得到"}）`);
   (st.days[t] || (st.days[t] = [])).push(me.u);
   st.times[me.u]++;
@@ -1304,10 +1350,10 @@ function unitDone() {
     (st.dd[t] || (st.dd[t] = [])).push(dd);
     if (!st.seen.includes(dd)) st.seen.push(dd);
   }
-  st.log.push({ kind: "unit", date: t, unit: me.u + 1, secs, ok, total, wrong, slow, fok, ftot, fwrong });
+  st.log.push({ kind: "unit", date: t, unit: me.u + 1, secs, ok, total, wrong, slow, mok, mtot, mwrong, fok, ftot, fwrong });
   if (st.log.length > 400) st.log.splice(0, st.log.length - 400);
   save();
-  sendUnit(me.u, secs, ok, total, wrong, slow, newStar, roundNow, fok, ftot, fwrong);
+  sendUnit(me.u, secs, ok, total, wrong, slow, newStar, roundNow, fok, ftot, fwrong, mok, mtot, mwrong);
   U = null;
   const [cheerEn, cheerZh] = PRAISE[Math.floor(Math.random() * PRAISE.length)];
   const nextU = roundNow ? -1 : UNITS.findIndex((_, i) => !st.cur.includes(i));
@@ -1315,6 +1361,7 @@ function unitDone() {
       <p class="cheer">${cheerEn}</p><p class="muted">${cheerZh}</p>
       <p class="dname">單元 ${me.u + 1}「${UNITS[me.u].name}」完成！</p>
       <p class="starline">${ok === total ? `${total} 題全部一次就答對！` : `一次就答對 ${ok} 題，其他的最後也練好了！`}</p>
+      ${mtot ? `<p class="starline">配對：${mok === mtot ? `${mtot} 個字全部一次就選對！` : `一次就選對 ${mok} / ${mtot} 個字`}</p>` : ""}
       ${ftot ? `<p class="starline">找錯句：${fok === ftot ? `${ftot} 句全部一次就判斷對！` : `一次就判斷對 ${fok} / ${ftot} 句`}</p>` : ""}
       <p class="ustarbig">${newStar ? (st.stars[me.u] >= MAX_STARS ? `🏅 集滿 ${MAX_STARS} 顆星星了！` : `★ 多一顆星星！這個單元 ${st.stars[me.u]} / ${MAX_STARS}`) : `🏅 這個單元已經集滿 ${MAX_STARS} 顆星星`}</p>
       <p class="muted small">按句子可以再聽一次：</p>
@@ -1372,12 +1419,13 @@ function book() {
 }
 
 /* ---------- 寄信通知：每完成一個單元就寄 ---------- */
-function sendUnit(u, secs, ok, total, wrong, slow, newStar, roundNow, fok = 0, ftot = 0, fwrong = []) {
+function sendUnit(u, secs, ok, total, wrong, slow, newStar, roundNow, fok = 0, ftot = 0, fwrong = [], mok = 0, mtot = 0, mwrong = []) {
   queueReport({
     kind: "unit", date: today(), unit: u + 1, unitName: UNITS[u].name,
     minutes: Math.round(secs / 6) / 10, ok, total,
     wrong: wrong.join("、"), slow: slow.join("、"),
-    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖、第 3 部分看影片選動詞、第 4 部分找錯句",
+    mode: "第 1 部分聽動詞選圖、第 2 部分看並聽名詞選圖、第 3 部分看影片選動詞、第 4 部分配對（原型動詞＋名詞）、第 5 部分找錯句",
+    matchOk: mok, matchTotal: mtot, matchWrong: mwrong.join("、"),
     findOk: fok, findTotal: ftot, findWrong: fwrong.join("、"),
     doneToday: doneUnits().length, stars: st.stars[u], maxStars: MAX_STARS, newStar, times: st.times[u],
     roundDone: roundNow ? UNITS.length : st.cur.length, roundNow, rounds: st.rounds,
@@ -1436,7 +1484,7 @@ function parent(confirmReset = false) {
   }).sort((a, b) => a.s.rank - b.s.rank);
   const wrows = words.map((w) => `<tr><td style="font-family:var(--f-en)">${wordOf(w.n, w.kind)}</td><td>${zhOfW(w.n, w.kind)}</td><td>${w.kind === "v" ? "動詞" : "名詞"}</td><td>${w.s.text}</td><td>${w.rate}</td><td>${w.avg}</td></tr>`).join("");
   const rows = st.log.filter((e) => e.kind === "unit").slice().reverse().map((e) =>
-    `<tr><td>${e.date}</td><td>單元 ${e.unit} ${UNITS[e.unit - 1].name}</td><td>${e.secs} 秒</td><td>${e.ok} / ${e.total}</td><td>${[e.wrong.length ? "答錯：" + e.wrong.join("、") : "", e.slow.length ? "較慢：" + e.slow.join("、") : "", e.ftot ? `找錯句 ${e.fok} / ${e.ftot}` + (e.fwrong && e.fwrong.length ? "，判斷錯：" + e.fwrong.join("、") : "") : ""].filter(Boolean).join("；") || "—"}</td></tr>`).join("");
+    `<tr><td>${e.date}</td><td>單元 ${e.unit} ${UNITS[e.unit - 1].name}</td><td>${e.secs} 秒</td><td>${e.ok} / ${e.total}</td><td>${[e.wrong.length ? "答錯：" + e.wrong.join("、") : "", e.slow.length ? "較慢：" + e.slow.join("、") : "", e.mtot ? `配對 ${e.mok} / ${e.mtot}` + (e.mwrong && e.mwrong.length ? "，選錯：" + e.mwrong.join("、") : "") : "", e.ftot ? `找錯句 ${e.fok} / ${e.ftot}` + (e.fwrong && e.fwrong.length ? "，判斷錯：" + e.fwrong.join("、") : "") : ""].filter(Boolean).join("；") || "—"}</td></tr>`).join("");
   app.innerHTML = `<div class="top"><div class="brand"><h1>家長區</h1></div><button class="chip" id="back">回首頁</button></div>
     <div class="card"><h3>單字狀態</h3>
       <p class="muted small">24 個動詞＋${ALL_WORDS.length - 24} 個名詞（lemon 和 lemons 算同一個），都看最近 5 次作答。「已經很熟」＝最近 3 次都在 3 秒內答對；「要加強」＝最近 5 次答對不到六成。平均時間只算答對的題目，從選項可以按的那一刻開始算。</p>
