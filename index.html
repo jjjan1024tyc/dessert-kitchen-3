@@ -116,6 +116,16 @@ p { margin: 0; }
 .vcard video { width: 100%; aspect-ratio: 480 / 279; object-fit: cover; border-radius: 10px; display: block; background: #000; }
 .vcard .sen { font-family: var(--f-en); font-weight: 600; font-size: 15px; line-height: 1.3; }
 .vcard .szh { font-size: 13px; color: var(--muted); }
+.bank { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.bcol { display: flex; flex-direction: column; gap: 6px; }
+.bcol em { font-style: normal; font-weight: 700; font-size: 14px; }
+.wchip { font-family: var(--f-en); font-size: 18px; font-weight: 600; min-height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); }
+.wchip.wv { border-color: var(--verb); } .wchip.wo { border-color: var(--accent); }
+.wchip.used { opacity: .3; }
+.wchip.hint { border-color: var(--hint); box-shadow: 0 0 0 4px var(--hint-bg); }
+.wchip.shake { animation: shake .35s; }
+.blank { display: inline-block; min-width: 3.4em; border-bottom: 2px solid var(--muted); line-height: 1.1; }
+.blank.filled { min-width: 0; border-bottom-color: transparent; }
 .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); display: block; }
 .dots i.done { background: var(--gold); border-color: var(--gold); }
 .dots i.now { border-color: var(--accent); background: var(--accent-soft); }
@@ -406,7 +416,7 @@ label.row { cursor: pointer; }
 .srow2 .szh { font-size: 14px; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake { animation: none; }
+  .reveal.pop svg, .tile.shake, .reveal.pop .cheer, .stars .pop, .pic.shake, .wchip.shake { animation: none; }
 }
 </style>
 </head>
@@ -829,35 +839,86 @@ function home() {
 
 /* ---------- 單元：先看 4 句 → 選動詞 4 題 → 選名詞 4 題 → 答錯的最後再一次 ---------- */
 let U = null;
-function stopUnit() { U = null; try { speechSynthesis.cancel(); } catch (e) {} }
-// 開始前：6 支影片和句子，孩子想複習就點，按「開始」進入第 1 部分
+function stopUnit() { U = null; W = null; try { speechSynthesis.cancel(); } catch (e) {} }
+// 開始前的暖身：左邊 4 個動詞、右邊 4 個名詞；依序（左上→右上→左下→右下）播影片、念句子，
+// 孩子選出聽到的動詞和名詞，選對的字填進句子。4 句都填好才能按「開始」
+let W = null;
 function startUnit(u) {
   stopUnit();
   const items = UNITS[u].items;
+  const verbs = shuffle(items), nouns = shuffle(items);
+  const art = (n) => S[n].o.slice(0, S[n].o.length - nounOf(n).length); // squeezing a lemon 的「a 」先印在句子裡
+  const blank = (k) => `<span class="blank" data-k="${k}">&nbsp;</span>`;
   app.innerHTML = `<div class="top"><div class="brand"><h1>單元 ${u + 1}　${UNITS[u].name}</h1></div><button class="chip" id="rest">回首頁</button></div>
     <div class="card">
       <h3>先看看這 4 句</h3>
-      <p class="muted small">想複習就點影片，會播放並念出句子。準備好了就按「開始」。</p>
-      <div class="vgrid">${items.map((n) => `<button class="vcard" data-n="${n}">
-        <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="none"></video>
-        <span class="sen">${enHTML(n)}</span><span class="szh">${S[n].zh}</span></button>`).join("")}</div>
-      <button class="btn big" id="go" style="width:100%">開始</button>
+      <div class="bank">
+        <div class="bcol"><em class="kv">動詞</em>${verbs.map((n) => `<button class="wchip wv" data-k="v" data-n="${n}">${S[n].v}</button>`).join("")}</div>
+        <div class="bcol"><em class="ko">名詞</em>${nouns.map((n) => `<button class="wchip wo" data-k="o" data-n="${n}">${nounOf(n)}</button>`).join("")}</div>
+      </div>
+      <div class="vgrid">${items.map((n, i) => `<button class="vcard" data-i="${i}">
+        <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="auto"></video>
+        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${S[n].zh}</span></button>`).join("")}</div>
+      <p class="fb" id="wfb"></p>
+      <button class="btn big" id="go" style="width:100%" disabled>開始</button>
     </div>`;
   $("#rest").onclick = home;
-  $$(".vcard").forEach((b) => b.onclick = () => {
-    const v = $("video", b);
-    $$(".vcard video").forEach((x) => { if (x !== v) x.pause(); });
-    $$(".vcard").forEach((x) => x.classList.toggle("on", x === b));
+  const me = W = { c: 0, got: {}, miss: {} };
+  const cards = $$(".vcard");
+  const play = (i) => {
+    cards.forEach((x, j) => { x.classList.toggle("on", j === i); if (j !== i) $("video", x).pause(); });
+    const v = $("video", cards[i]);
     try { v.currentTime = 0; v.play().catch(() => {}); } catch (e) {}
-    speak(enOf(+b.dataset.n));
+    speak(enOf(items[i]));
+  };
+  const turn = () => {
+    if (W !== me) return;
+    $$(".wchip.hint").forEach((x) => x.classList.remove("hint"));
+    if (me.c >= items.length) {
+      cards.forEach((x) => { x.classList.remove("on"); $("video", x).pause(); });
+      $("#go").disabled = false;
+      $("#wfb").className = "fb good";
+      $("#wfb").textContent = "4 句都完成了！按「開始」。";
+      sfxFanfare(false);
+      return;
+    }
+    me.got = {}; me.miss = {};
+    play(me.c);
+  };
+  // 輪到的影片可以再點一次重聽；4 句都完成後，每張都可以點
+  cards.forEach((b, i) => b.onclick = () => { if (W === me && (i === me.c || me.c >= items.length)) play(i); });
+  $$(".wchip").forEach((chip) => chip.onclick = () => {
+    if (W !== me || me.c >= items.length || chip.disabled) return;
+    const n = items[me.c], k = chip.dataset.k;
+    if (+chip.dataset.n === n && !me.got[k]) {
+      chip.disabled = true;
+      chip.classList.add("used");
+      const bl = $(`.blank[data-k="${k}"]`, cards[me.c]);
+      bl.textContent = k === "v" ? S[n].v : nounOf(n);
+      bl.classList.add("filled");
+      if (k === "v") bl.classList.add("v");
+      sfxRight();
+      me.got[k] = true;
+      if (me.got.v && me.got.o) {
+        const c = me.c;
+        speakThen(enOf(n), () => setTimeout(() => { if (W !== me || me.c !== c) return; me.c++; turn(); }, 500));
+      }
+    } else {
+      // 選錯：輕輕搖一下再選；同一個空格錯 2 次，正確的字卡亮起來
+      chip.classList.remove("shake"); void chip.offsetWidth; chip.classList.add("shake");
+      me.miss[k] = (me.miss[k] || 0) + 1;
+      if (me.miss[k] >= 2 && !me.got[k]) $(`.wchip[data-k="${k}"][data-n="${n}"]`).classList.add("hint");
+    }
   });
   $("#go").onclick = () => {
-    $$(".vcard video").forEach((x) => x.pause());
+    W = null;
+    cards.forEach((x) => $("video", x).pause());
     const round = (mode, kind) => shuffle(items).map((n) => ({ n, kind, mode }));
     U = { u, i: 0, start: Date.now(), res: [], qs: [...round("listen", "v"), ...round("read", "o")] };
     unitQ();
   };
   window.scrollTo(0, 0);
+  turn();
 }
 // 4 個選項：對的 1 張＋3 張干擾圖；考動詞時優先放容易搞混的動詞，考名詞時名詞不重複
 function makeOpts(q) {
