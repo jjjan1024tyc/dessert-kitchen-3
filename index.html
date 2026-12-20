@@ -894,7 +894,7 @@ function startUnit(u) {
       </div>
       <div class="vgrid">${items.map((n, i) => `<button class="vcard" data-i="${i}">
         <video src="videos/${pad(n)}.mp4" poster="${pic(n)}" muted playsinline preload="auto"></video>
-        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${S[n].zh}</span></button>`).join("")}</div></div>
+        <span class="sen">I am ${blank("v")} ${art(n)}${blank("o")}.</span><span class="szh">${zhHTML(n)}</span></button>`).join("")}</div></div>
       <p class="fb" id="wfb"></p>
       <button class="btn big" id="go" style="width:100%" disabled>開始</button>
     </div>`;
@@ -1086,7 +1086,7 @@ function unitDone() {
       <p class="dname">單元 ${me.u + 1}「${UNITS[me.u].name}」完成！</p>
       <p class="starline">${ok === total ? `${total} 題全部一次就答對！` : `一次就答對 ${ok} 題，其他的最後也練好了！`}</p>
       <p class="muted small">按句子可以再聽一次：</p>
-      <div class="slist">${UNITS[me.u].items.map((n) => `<button class="srow2" data-n="${n}"><img src="${pic(n)}" alt=""><span><span class="sen">${enHTML(n)}</span><br><span class="szh">${S[n].zh}</span></span></button>`).join("")}</div>
+      <div class="slist">${UNITS[me.u].items.map((n) => `<button class="srow2" data-n="${n}"><img src="${pic(n)}" alt=""><span><span class="sen">${enHTML(n)}</span><br><span class="szh">${zhHTML(n)}</span></span></button>`).join("")}</div>
     </div>
     ${dayNow ? `<div class="card reveal pop">
       <p class="cheer">六個單元都完成了！</p>
