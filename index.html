@@ -364,7 +364,9 @@ label.row { cursor: pointer; }
 
 /* 題目：聽或看英文，從 4 張圖選 */
 .round { font-weight: 700; color: var(--accent); }
-.qprompt { display: flex; justify-content: center; align-items: center; min-height: 76px; }
+.qprompt { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; min-height: 76px; }
+.hear.small { min-height: 44px; padding: 4px 18px; font-size: 22px; }
+.hear.small span { font-size: 16px; }
 .hear { border: 0; background: var(--accent); color: var(--accent-ink); border-radius: 999px; min-height: 64px; padding: 8px 26px; font-size: 30px; display: inline-flex; align-items: center; gap: 10px; }
 .hear span { font-size: 18px; font-weight: 700; }
 .hear.say { box-shadow: 0 0 0 6px var(--accent-soft); }
@@ -382,7 +384,8 @@ label.row { cursor: pointer; }
 .pic.no { opacity: .35; }
 .pic.shake { animation: shake .35s; }
 .meaning2 { text-align: center; min-height: 34px; font-size: 22px; }
-.meaning2 b { font-family: var(--f-en); }
+.meaning2 .en { font-family: var(--f-en); font-weight: 500; }
+.meaning2 b { color: var(--accent); font-weight: 700; }
 .slist { display: grid; gap: 8px; width: 100%; }
 .srow2 { display: flex; gap: 10px; align-items: center; background: var(--surface-2); border: 0; border-radius: 12px; padding: 6px 10px; text-align: left; width: 100%; }
 .srow2 img { width: 84px; border-radius: 8px; flex: none; }
@@ -841,7 +844,11 @@ function makeOpts(q) {
 function unitQ() {
   if (U.i >= U.qs.length) return unitDone();
   const q = U.qs[U.i], u = UNITS[U.u];
-  const word = wordOf(q.n, q.kind), zh = zhOfW(q.n, q.kind), listen = q.mode === "listen";
+  const word = wordOf(q.n, q.kind), listen = q.mode === "listen";
+  // 兩輪都念「動詞＋名詞」，例如 chopping onions；這一題要找的字加粗
+  const phrase = `${S[q.n].v} ${S[q.n].o}`;
+  const b = (t, on) => on ? `<b>${t}</b>` : t;
+  const meanHTML = `<span class="en">${b(S[q.n].v, q.kind === "v")} ${b(S[q.n].o, q.kind === "o")}</span> ＝ ${b(S[q.n].zv, q.kind === "v")}${b(nounZh(q.n), q.kind === "o")}`;
   const opts = makeOpts(q);
   const label = q.retry ? "再一次" : listen ? "第 1 輪：聽" : "第 2 輪：看";
   const dots = U.qs.map((_, i) => `<i class="${i < U.i ? "done" : i === U.i ? "now" : ""}"></i>`).join("");
@@ -850,7 +857,7 @@ function unitQ() {
     <span class="dots">${dots}</span>
     <div class="card">
       <p class="ask" style="text-align:center">${listen ? "聽英文，選出對的圖" : "看英文，選出對的圖"}</p>
-      <div class="qprompt">${listen ? `<button class="hear" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button>` : `<p class="bigword">${word}</p>`}</div>
+      <div class="qprompt">${listen ? "" : `<p class="bigword">${word}</p>`}<button class="hear ${listen ? "" : "small"}" id="hear" aria-label="再聽一次">🔊<span>再聽一次</span></button></div>
       <div class="pics">${opts.map((m) => `<button class="pic" data-m="${m}" disabled><img src="${pic(m)}" alt=""></button>`).join("")}</div>
       <p class="meaning2" id="mean">&nbsp;</p>
     </div>`;
@@ -858,11 +865,10 @@ function unitQ() {
   const me = U;
   let t0 = 0, answered = false;
   const open = () => { if (U !== me || answered) return; $$(".pic").forEach((b) => { b.disabled = false; }); t0 = performance.now(); };
-  if (listen) {
-    const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(word, () => { h.classList.remove("say"); open(); }); };
-    hear();
-    $("#hear").onclick = () => { if (!answered) hear(); };
-  } else open();
+  // 先念完「動詞＋名詞」才能作答
+  const hear = () => { const h = $("#hear"); h.classList.add("say"); speakThen(phrase, () => { h.classList.remove("say"); open(); }); };
+  hear();
+  $("#hear").onclick = () => { if (!answered) hear(); };
   $$(".pic").forEach((b) => b.onclick = () => {
     if (answered || b.disabled) return;
     answered = true;
@@ -870,17 +876,17 @@ function unitQ() {
     const m = +b.dataset.m;
     const ok = q.kind === "v" ? m === q.n : nounGroup(m) === nounGroup(q.n);
     $$(".pic").forEach((x) => { x.disabled = true; });
-    $("#mean").innerHTML = `<b>${word}</b> ＝ ${zh}`;
+    $("#mean").innerHTML = meanHTML;
     if (!q.retry) record(q, ok, ms);
     if (ok) {
       b.classList.add("yes");
       sfxRight();
-      speakThen(word, () => setTimeout(next, 350));
+      speakThen(phrase, () => setTimeout(next, 350));
     } else {
       b.classList.add("no", "shake");
       $(`.pic[data-m="${q.n}"]`).classList.add("glow");
       if (!q.retry) U.qs.push({ ...q, retry: true });
-      speakThen(word, () => setTimeout(next, 1100));
+      speakThen(phrase, () => setTimeout(next, 1100));
     }
     function next() { if (U !== me) return; U.i++; unitQ(); }
   });
